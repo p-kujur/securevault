@@ -1,0 +1,22 @@
+# Virtual environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Lab keys and demo artefacts (never commit private keys)
+demo_work/
+keys/
+*.pem
+
+# Secrets / OS
+.env
+.env.*
+.DS_Store
+Thumbs.db

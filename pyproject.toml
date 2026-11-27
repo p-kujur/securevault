@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "securevault"
+version = "1.0.0"
+description = "File encryption and digital signatures lab tool (CSSF3025)"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "p-kujur" }]
+dependencies = [
+    "cryptography==43.0.0",
+    "fastapi==0.165.0",
+    "python-multipart==0.0.34",
+    "uvicorn[standard]==0.54.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.4",
+    "httpx==0.29.0",
+]
+
+[project.scripts]
+securevault = "securevault.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["securevault"]
+
+[tool.setuptools.package-data]
+securevault = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# Required: without an explicit entrypoint, a FastAPI app in a custom
+# module (securevault/web.py) fails the Vercel build.
+[tool.vercel]
+entrypoint = "securevault.web:app"
