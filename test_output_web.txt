@@ -26,7 +26,7 @@ tests/test_web.py::test_decrypt_wrong_key PASSED                         [ 80%]
 tests/test_web.py::test_sign_and_verify PASSED                           [ 85%]
 tests/test_web.py::test_verify_detects_tampered_file PASSED              [ 90%]
 tests/test_web.py::test_upload_over_1mb_rejected PASSED                  [ 95%]
-tests/test_web.py::test_tamper_demo_full_flow PASSED                     [100%]
+tests/test_web.py::test_tamper_demo_endpoint_removed PASSED              [100%]
 
 =============================== warnings summary ===============================
 .venv/lib/python3.13/site-packages/fastapi/testclient.py:1

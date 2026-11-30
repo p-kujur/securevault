@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from securevault import __version__
-from securevault.web import MAX_UPLOAD_BYTES, SAMPLE_TEXT, app
+from securevault.web import MAX_UPLOAD_BYTES, app
 
 PASSWORD = "lab-demo-password"
 PLAINTEXT = b"This is a confidential lab note for CSSF3025 SecureVault.\n"
@@ -45,7 +45,8 @@ def test_index_serves_html_with_lab_banner(client: TestClient):
     assert "securevault" in lowered
     assert "Encrypt &amp; Decrypt" in text or "Encrypt & Decrypt" in text
     assert "Sign &amp; Verify" in text or "Sign & Verify" in text
-    assert "1-Click Tamper Demo" in text
+    assert "1-Click Tamper Demo" not in text
+    assert "/api/tamper-demo" not in text
     assert "Generate Demo Keys" in text
     assert "Show / Upload Keys" in text
     assert "/api/hash" not in text
@@ -220,22 +221,6 @@ def test_upload_over_1mb_rejected(client: TestClient, keys):
     assert "1 mb" in response.json()["detail"].lower()
 
 
-def test_tamper_demo_full_flow(client: TestClient):
-    response = client.post("/api/tamper-demo", data={"text": SAMPLE_TEXT})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["keygen"]["ok"] is True
-    assert body["keygen"]["key_size"] == 2048
-    assert body["decrypt"]["matches_original"] is True
-    assert body["encrypt"]["format"] == "SV01"
-    assert body["encrypt"]["ciphertext_bytes"] > 0
-    assert body["ciphertext_tamper"]["decrypt_failed"] is True
-    assert body["ciphertext_tamper"]["label"] == "TAMPER DETECTED"
-    assert "tampered" in (body["ciphertext_tamper"]["error"] or "").lower()
-    assert body["verify"]["ok"] is True
-    assert body["signature_tamper"]["verify_failed"] is True
-    assert body["signature_tamper"]["label"] == "TAMPER DETECTED"
-    assert "sha256" not in body
-    assert "hmac_sha256" not in body
-    assert "sha256_original" not in body
-    assert "sha256_after_tamper" not in body.get("signature_tamper", {})
+def test_tamper_demo_endpoint_removed(client: TestClient):
+    response = client.post("/api/tamper-demo", data={"text": "lab note"})
+    assert response.status_code == 404

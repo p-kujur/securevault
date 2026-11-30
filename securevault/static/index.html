@@ -200,40 +200,6 @@
     .result.show { display: block; }
     .result.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: #b7d0ba; }
     .result.fail { background: var(--fail-bg); color: var(--fail-ink); border-color: #e3b4ad; }
-    .cards {
-      display: grid;
-      gap: 0.75rem;
-      margin-top: 1rem;
-    }
-    @media (min-width: 640px) {
-      .cards { grid-template-columns: 1fr 1fr; }
-    }
-    .demo-card {
-      border: 1px solid var(--line);
-      background: #f7f4ee;
-      padding: 0.85rem 0.95rem;
-    }
-    .demo-card h3 {
-      margin: 0 0 0.3rem;
-      font-size: 0.98rem;
-    }
-    .demo-card p {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-    .demo-card .tag {
-      display: inline-block;
-      font-weight: 700;
-      font-size: 0.78rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 0.35rem;
-    }
-    .demo-card.ok { background: var(--ok-bg); border-color: #b7d0ba; }
-    .demo-card.ok .tag, .demo-card.ok h3 { color: var(--ok-ink); }
-    .demo-card.fail { background: var(--fail-bg); border-color: #e3b4ad; }
-    .demo-card.fail .tag, .demo-card.fail h3 { color: var(--fail-ink); }
     footer {
       max-width: 840px;
       margin: 0 auto;
@@ -258,7 +224,6 @@
     <div class="tabs" role="tablist" aria-label="SecureVault demo steps">
       <button type="button" role="tab" id="tab-encrypt" aria-controls="panel-encrypt" aria-selected="true">Encrypt &amp; Decrypt</button>
       <button type="button" role="tab" id="tab-sign" aria-controls="panel-sign" aria-selected="false">Sign &amp; Verify</button>
-      <button type="button" role="tab" id="tab-tamper" aria-controls="panel-tamper" aria-selected="false">1-Click Tamper Demo</button>
     </div>
 
     <section class="panel card active" id="panel-encrypt" role="tabpanel" aria-labelledby="tab-encrypt">
@@ -383,19 +348,6 @@ If even one byte changes, the signature or the GCM tag should fail.
       </div>
     </section>
 
-    <section class="panel card" id="panel-tamper" role="tabpanel" aria-labelledby="tab-tamper" hidden>
-      <h2>1-Click Tamper Demo</h2>
-      <p class="hint">Runs the full lab flow on a short sample: make a throwaway RSA-2048 pair, encrypt and decrypt, sign and verify, then flip one bit in the ciphertext and one bit in the signed file. You should see a clear fail on both tamper checks.</p>
-      <label for="sample-text">Sample text</label>
-      <textarea id="sample-text">This is a confidential lab note for CSSF3025 SecureVault.
-If even one byte changes, the signature or the GCM tag should fail.
-</textarea>
-      <div class="row">
-        <button type="button" class="action" id="run-tamper">Run tamper demo</button>
-      </div>
-      <div id="tamper-cards" class="cards" hidden></div>
-      <div class="result" id="tamper-result"></div>
-    </section>
   </main>
 
   <footer>
@@ -418,8 +370,7 @@ If even one byte changes, the signature or the GCM tag should fail.
 
     const tabs = [
       { btn: "tab-encrypt", panel: "panel-encrypt" },
-      { btn: "tab-sign", panel: "panel-sign" },
-      { btn: "tab-tamper", panel: "panel-tamper" }
+      { btn: "tab-sign", panel: "panel-sign" }
     ];
 
     function showTab(id) {
@@ -710,66 +661,6 @@ If even one byte changes, the signature or the GCM tag should fail.
     document.getElementById("run-verify-last").addEventListener("click", async (ev) => {
       if (!state.lastPlain || !state.lastSig) { show("verify-result", "Sign a file first.", "fail"); return; }
       await verifyPair(ev.currentTarget, state.lastPlain, state.lastPlainName || "note.txt", state.lastSig, state.lastSigName || "note.txt.sig");
-    });
-
-    document.getElementById("run-tamper").addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      setBusy(btn, true);
-      const form = new FormData();
-      form.append("text", document.getElementById("sample-text").value);
-      const cards = document.getElementById("tamper-cards");
-      try {
-        const { json } = await api("/api/tamper-demo", form);
-        const ct = json.ciphertext_tamper || {};
-        const st = json.signature_tamper || {};
-        const decryptOk = json.decrypt && json.decrypt.matches_original;
-        const items = [
-          {
-            title: "Keygen",
-            ok: !!(json.keygen && json.keygen.ok),
-            body: "RSA-" + (json.keygen && json.keygen.key_size) + " throwaway key pair created."
-          },
-          {
-            title: "Encrypt & decrypt",
-            ok: decryptOk,
-            body: decryptOk
-              ? "Recovered plaintext matches. Ciphertext is " + (json.encrypt && json.encrypt.ciphertext_bytes) + " bytes (SV01)."
-              : "The recovered file did not match the original."
-          },
-          {
-            title: "Ciphertext tamper",
-            ok: !!ct.decrypt_failed,
-            body: "Flipped 1 bit at offset " + ct.flipped_bit_offset + ". " + (ct.label || "") + (ct.error ? " — " + ct.error : "")
-          },
-          {
-            title: "Sign & verify",
-            ok: !!(json.sign && json.sign.ok && json.verify && json.verify.ok),
-            body: "RSA-PSS signature (" + (json.sign && json.sign.signature_bytes) + " bytes) verified on the unchanged file."
-          },
-          {
-            title: "Signature tamper",
-            ok: !!st.verify_failed,
-            body: "Flipped 1 bit at offset " + st.flipped_bit_offset + ". " + (st.label || "") + (st.error ? " — " + st.error : "")
-          }
-        ];
-        cards.hidden = false;
-        cards.innerHTML = items.map((item) => {
-          const kind = item.ok ? "ok" : "fail";
-          const tag = item.ok ? "Pass" : "Fail";
-          return '<article class="demo-card ' + kind + '"><div class="tag">' + tag + '</div><h3>' + item.title + '</h3><p>' + item.body + '</p></article>';
-        }).join("");
-        const allOk = items.every((item) => item.ok);
-        show("tamper-result", allOk
-          ? "Tamper demo passed: decrypt and verify both caught the one-byte change."
-          : "Tamper demo did not pass every check. See the cards above.",
-          allOk ? "ok" : "fail");
-      } catch (err) {
-        cards.hidden = true;
-        cards.innerHTML = "";
-        show("tamper-result", err.message, "fail");
-      } finally {
-        setBusy(btn, false);
-      }
     });
 
     setKeyStatus();

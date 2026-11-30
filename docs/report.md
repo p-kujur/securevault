@@ -28,7 +28,7 @@ The problem this project tries to solve, at lab scale, is:
 
 > How can a student-built tool protect a file with modern, standard cryptography — hybrid encryption and a digital signature — in a way that is easy to demonstrate, including a live one-byte tamper test, and easy to explain against the CSSF3025 syllabus?
 
-SecureVault answers that with a short Python command-line program and a guided three-tab web page, using the `cryptography` library rather than home-made algorithms. The tool is deliberately limited to key generation, encrypt/decrypt, and sign/verify, so a first-time user can follow one path without extra commands.
+SecureVault answers that with a short Python command-line program and a guided two-tab web page, using the `cryptography` library rather than home-made algorithms. The tool is deliberately limited to key generation, encrypt/decrypt, and sign/verify, so a first-time user can follow one path without extra commands.
 
 ## 3. Design
 
@@ -127,12 +127,12 @@ The code is a small Python package under `securevault/`, with a command-line int
 | --- | --- |
 | `securevault/crypto.py` | Key generation, loading PEM keys, hybrid encrypt/decrypt, and sign/verify. Custom `SecureVaultError` messages for wrong keys, bad passwords and tamper failures. |
 | `securevault/cli.py` | The command-line interface: one subcommand for each operation, plus password handling (`--password`, `--password-file`, or a prompt). |
-| `securevault/web.py` | FastAPI app: the same operations as HTTP endpoints, plus a one-click tamper demo. Uploads stay in memory and are capped at 1 MiB. |
-| `securevault/static/index.html` | Guided three-tab page: Encrypt & Decrypt, Sign & Verify, and 1-Click Tamper Demo. |
+| `securevault/web.py` | FastAPI app: the same operations as HTTP endpoints (keygen, encrypt, decrypt, sign, verify). Uploads stay in memory and are capped at 1 MiB. |
+| `securevault/static/index.html` | Guided two-tab page: Encrypt & Decrypt, and Sign & Verify. |
 | `securevault/__main__.py` | Lets the user run `python -m securevault ...`. |
 | `demo.sh` | End-to-end lab demo, including the one-byte tamper checks. |
 | `tests/test_securevault.py` | Pytest checks for a round trip, tamper detection, a wrong key, a wrong password, and a truncated file. |
-| `tests/test_web.py` | Pytest checks for the web endpoints, the lab banner, the upload cap, and the tamper-demo flow. |
+| `tests/test_web.py` | Pytest checks for the web endpoints, the lab banner, the upload cap, and the removal of old endpoints. |
 
 ### 4.2 Commands
 
@@ -164,7 +164,9 @@ The full walk-through used in the results section is `./demo.sh`.
 
 ### 4.3 Web page
 
-The same operations are also available in a browser. The page shows a banner: “Lab demo only. Don’t upload real secrets or real keys.” It is organised as three tabs. A “Generate Demo Keys” button creates a throwaway RSA-2048 pair and keeps it in the tab, so the user does not have to paste PEM files unless they open the optional “Show / Upload Keys” panel. The third tab runs encrypt/decrypt, sign/verify, and both one-byte tamper checks in one click, and shows pass/fail cards.
+The same operations are also available in a browser. The page shows a banner: “Lab demo only. Don’t upload real secrets or real keys.” It is organised as two tabs: Encrypt & Decrypt, and Sign & Verify. A “Generate Demo Keys” button creates a throwaway RSA-2048 pair and keeps it in the tab, so the user does not have to paste PEM files unless they open the optional “Show / Upload Keys” panel.
+
+The one-byte tamper checks stay on the command line (`demo.sh`), so the web page stays limited to encrypting, decrypting, signing and verifying a file.
 
 Uploads and keys are held in memory for the request only. They are not written to disk on the server and are not logged.
 
@@ -258,11 +260,11 @@ The full suite, including the web tests (`test_output_web.txt`), collected 20 it
 ======================== 20 passed, 1 warning in 1.62s =========================
 ```
 
-The one warning is a Starlette/httpx deprecation notice from the test client. It is not a test failure. The web tests cover the lab banner and three-tab page, health and keygen, encrypt/decrypt and sign/verify, tamper detection, a wrong password, a wrong key, the 1 MB upload cap, the one-click tamper-demo endpoint, and a check that `/api/hash` is no longer present (it returns 404).
+The one warning is a Starlette/httpx deprecation notice from the test client. It is not a test failure. The web tests cover the lab banner and two-tab page, health and keygen, encrypt/decrypt and sign/verify, tamper detection, a wrong password, a wrong key, the 1 MB upload cap, and checks that `/api/hash` and `/api/tamper-demo` are no longer present (both return 404).
 
 ### 5.3 Web demo (`web_demo_output.txt`)
 
-The same behaviour was also checked with real HTTP requests against a local `uvicorn` server on `127.0.0.1:8765`. The page loaded with the lab-only banner. Encrypt produced a 416-byte SV01 file; decrypt recovered the original note; flipping one bit at offset 396 made decrypt return HTTP 400 with “The file may have been tampered with”; sign wrote a 256-byte signature; verify returned `{"valid":true,"message":"Signature is valid."}`; a one-byte change in the signed file made verify return `valid: false`. The one-click `/api/tamper-demo` endpoint labelled both tamper checks `TAMPER DETECTED`. A request to the removed `/api/hash` endpoint returned HTTP 404.
+The same behaviour was also checked with real HTTP requests against a local `uvicorn` server on `127.0.0.1:8765`. The page loaded with the lab-only banner and the two tabs (Encrypt & Decrypt, Sign & Verify). Encrypt produced a 416-byte SV01 file; decrypt recovered the original note; flipping one bit at offset 396 made decrypt return HTTP 400 with “The file may have been tampered with”; sign wrote a 256-byte signature; verify returned `{"valid":true,"message":"Signature is valid."}`; a one-byte change in the signed file made verify return `valid: false`. Requests to the removed `/api/hash` and `/api/tamper-demo` endpoints both returned HTTP 404.
 
 ## 6. Mapping to the syllabus and course outcomes
 
@@ -280,7 +282,7 @@ This project is strongest on Unit III and CO2. Unit IV is covered by the legal d
 | AES-256-GCM for the file | Unit III — Symmetric key Cryptography | CO2 | A shared (session) key encrypts and authenticates the file. |
 | RSA-2048 key pair, OAEP key wrap | Unit III — Asymmetric key Cryptography | CO2 | The AES key is protected with a public/private key pair. |
 | AES-GCM authentication tag | Unit III — Message Authentication | CO2 | GCM authenticates the ciphertext and the SV01 header (bound as associated data). A flipped bit is rejected. The project does not include a standalone HMAC command; this GCM tag is the integrity check shown for the encrypted file. |
-| RSA-PSS + SHA-256 sign and verify | Unit III — Digital Signatures | CO2 | Private key signs, public key verifies. The tamper demo shows a one-byte change being rejected. |
+| RSA-PSS + SHA-256 sign and verify | Unit III — Digital Signatures | CO2 | Private key signs, public key verifies. The command-line demo shows a one-byte change being rejected. |
 | Hybrid SV01 format; “applications” story of why tools combine AES and RSA | Unit III — Applications of Cryptography | CO2 | This is the pattern used in many real systems: symmetric crypto for data, asymmetric crypto for keys. |
 | One-byte tamper test; tests that refuse a wrong key | Unit III, and a small link to “attacks” in CO2 | CO2 | The demo is a controlled integrity attack on the file, and the tool detects it. |
 | Checking whether a file still verifies or decrypts | A small, honest link to Unit II / CO3 “audit” | CO3 (light) | This is only a file-integrity check, not a full security audit, and not a network IDS. It does not cover physical or network threats in any real way. |

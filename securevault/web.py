@@ -13,7 +13,7 @@ from typing import Annotated, Optional
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, Response
 
 from securevault import __version__
 from securevault.crypto import (
@@ -32,11 +32,6 @@ MAX_UPLOAD_BYTES = 1_048_576  # 1 MiB
 MAX_PEM_BYTES = 16_384
 MAX_PASSWORD_BYTES = 1_024
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-SAMPLE_TEXT = (
-    "This is a confidential lab note for CSSF3025 SecureVault.\n"
-    "If even one byte changes, the signature or the GCM tag should fail.\n"
-)
-DEMO_PASSWORD = "lab-demo-password"
 
 app = FastAPI(
     title="SecureVault",
@@ -260,88 +255,3 @@ async def verify(
     except SecureVaultError as exc:
         return {"valid": False, "message": str(exc)}
     return {"valid": True, "message": "Signature is valid."}
-
-
-@app.post("/api/tamper-demo")
-async def tamper_demo(
-    text: Annotated[Optional[str], Form()] = None,
-    password: Annotated[Optional[str], Form()] = None,
-) -> JSONResponse:
-    # Allow an empty body to mean the default sample; a provided empty
-    # string is still a valid (empty) message.
-    if text is None:
-        sample = SAMPLE_TEXT
-    else:
-        sample = text
-    sample_bytes = _limit_text(sample, field="text", max_bytes=MAX_UPLOAD_BYTES)
-    pw = _limit_text(
-        password or DEMO_PASSWORD,
-        field="password",
-        max_bytes=MAX_PASSWORD_BYTES,
-    )
-
-    try:
-        priv_pem, pub_pem = generate_keypair_bytes(pw)
-        private_key = load_private_key_bytes(priv_pem, pw)
-        public_key = load_public_key_bytes(pub_pem)
-
-        blob = encrypt_bytes(sample_bytes, public_key)
-        recovered = decrypt_bytes(blob, private_key)
-        decrypt_ok = recovered == sample_bytes
-
-        # Flip one bit near the end of the ciphertext, matching demo.sh.
-        tampered_blob = bytearray(blob)
-        enc_offset = max(0, len(tampered_blob) - 20)
-        tampered_blob[enc_offset] ^= 0x01
-        enc_error = None
-        enc_failed = False
-        try:
-            decrypt_bytes(bytes(tampered_blob), private_key)
-        except SecureVaultError as exc:
-            enc_failed = True
-            enc_error = str(exc)
-
-        signature = sign_bytes(sample_bytes, private_key)
-        verify_bytes(sample_bytes, signature, public_key)
-
-        tampered_msg = bytearray(sample_bytes)
-        sig_offset = min(10, max(0, len(tampered_msg) - 1))
-        if tampered_msg:
-            tampered_msg[sig_offset] ^= 0x01
-        sig_error = None
-        sig_failed = False
-        try:
-            verify_bytes(bytes(tampered_msg) if tampered_msg else b"x", signature, public_key)
-        except SecureVaultError as exc:
-            sig_failed = True
-            sig_error = str(exc)
-    except SecureVaultError as exc:
-        raise _http_vault(exc) from exc
-
-    payload = {
-        "sample_text": sample_bytes.decode("utf-8", errors="replace"),
-        "keygen": {"ok": True, "key_size": RSA_KEY_SIZE},
-        "encrypt": {
-            "ok": True,
-            "ciphertext_bytes": len(blob),
-            "format": "SV01",
-        },
-        "decrypt": {"ok": decrypt_ok, "matches_original": decrypt_ok},
-        "ciphertext_tamper": {
-            "ok": enc_failed,
-            "flipped_bit_offset": enc_offset,
-            "decrypt_failed": enc_failed,
-            "error": enc_error,
-            "label": "TAMPER DETECTED" if enc_failed else "TAMPER NOT DETECTED",
-        },
-        "sign": {"ok": True, "signature_bytes": len(signature)},
-        "verify": {"ok": True},
-        "signature_tamper": {
-            "ok": sig_failed,
-            "flipped_bit_offset": sig_offset if tampered_msg else None,
-            "verify_failed": sig_failed,
-            "error": sig_error,
-            "label": "TAMPER DETECTED" if sig_failed else "TAMPER NOT DETECTED",
-        },
-    }
-    return JSONResponse(payload)

@@ -19,7 +19,7 @@ The tool is for coursework and local demos only. It is not a production vault.
 
 A `demo.sh` script runs the full flow on a sample text file, then flips one
 byte and shows that decrypt and verify both fail. The web page has the same
-flow as three guided tabs, including a one-click tamper demo.
+encrypt/decrypt and sign/verify flow as two guided tabs.
 
 ## Setup
 
@@ -107,8 +107,8 @@ python -m pytest -v
 The tests cover a successful encrypt/decrypt round-trip, tamper detection on
 ciphertext and on a signed file, decryption with the wrong private key,
 verification with the wrong public key, a wrong password, a truncated file,
-the web endpoints (including the 1 MB upload cap and the tamper-demo
-endpoint), and a check that the old standalone hash endpoint is gone.
+the web endpoints (including the 1 MB upload cap), and checks that the old
+standalone hash endpoint and the one-click tamper-demo endpoint are gone.
 
 ## How the crypto maps to Unit III
 
@@ -181,22 +181,22 @@ pyproject.toml        package metadata and the Vercel entrypoint
 
 SecureVault can also run as a small website. A FastAPI app serves one page
 at `/` and exposes the same operations as the CLI under `/api/...`
-(keygen, encrypt, decrypt, sign, verify, and a one-click
-`/api/tamper-demo`).
+(keygen, encrypt, decrypt, sign, and verify).
 
 The page is a **lab demo only**. Do not upload real secrets, real private
 keys, or personal files. Uploads stay in memory for the request (they are
 not written to disk), they are never logged, and they are capped at 1 MB.
 
-The page is organised as three guided tabs:
+The page is organised as two guided tabs:
 
 1. **Encrypt & Decrypt** — a one-click “Generate Demo Keys” button fills
    keys in the browser tab, so you do not have to paste PEM files unless
    you open the optional “Show / Upload Keys” panel.
 2. **Sign & Verify** — the same in-tab keys, then sign a file (or a typed
    note) and verify the `.sig`.
-3. **1-Click Tamper Demo** — encrypt/decrypt, sign/verify, then flip one
-   byte of each and show clear pass/fail cards.
+
+The one-byte tamper checks are shown with `demo.sh` on the command line,
+not as a tab on the web page.
 
 The deepfake detection project used GitHub + Vercel for the public page,
 and Modal for a heavy ML model. SecureVault has no model to host, so

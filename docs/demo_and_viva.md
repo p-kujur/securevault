@@ -20,7 +20,7 @@ source .venv/bin/activate
 
 The numbers quoted below (file sizes, test times) come from a real run saved in `demo_output.txt`, `test_output.txt` and `web_demo_output.txt`. If you generate a new key or change the sample file, the ciphertext length may stay the same for this short note, but the key material will change, and that is expected. What must stay the same is the *behaviour*: decrypt of a good file works, a flipped bit is rejected, and the tests pass.
 
-You can also run the same demo in a browser (`uvicorn securevault.web:app --host 127.0.0.1 --port 8000`) using the three guided tabs, including the one-click tamper demo. The hand-walk of the CLI below is still the clearest way to talk through each step.
+You can also encrypt, decrypt, sign and verify in a browser (`uvicorn securevault.web:app --host 127.0.0.1 --port 8000`) using the two guided tabs (Encrypt & Decrypt, and Sign & Verify). The hand-walk of the CLI below is still the clearest way to talk through each step, and it is how you show the one-byte tamper checks.
 
 ---
 
@@ -183,9 +183,9 @@ tests/test_securevault.py::test_wrong_key_cannot_decrypt PASSED
 ============================== 8 passed in 0.71s ===============================
 ```
 
-The full suite, which also covers the web page and the tamper-demo endpoint, finished with `20 passed, 1 warning in 1.62s` in the captured run. The `0.71s` and `1.62s` figures are from that run. A new run may take a slightly different time. The warning is a test-client deprecation notice, not a failed test.
+The full suite, which also covers the two-tab web page, finished with `20 passed, 1 warning in 1.62s` in the captured run. The `0.71s` and `1.62s` figures are from that run. A new run may take a slightly different time. The warning is a test-client deprecation notice, not a failed test.
 
-If you would rather show the web page, open the 1-Click Tamper Demo tab and press the button. You should see pass cards for encrypt/decrypt and sign/verify, and pass cards that say `TAMPER DETECTED` for both one-byte changes.
+If you also want to show the web page, open Encrypt & Decrypt or Sign & Verify and use “Generate Demo Keys.” The one-byte tamper checks are still done with the CLI steps above, or with `./demo.sh`.
 
 ### Close the demo
 
