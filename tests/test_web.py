@@ -15,7 +15,6 @@ from securevault import __version__
 from securevault.web import MAX_UPLOAD_BYTES, SAMPLE_TEXT, app
 
 PASSWORD = "lab-demo-password"
-HMAC_KEY = "lab-hmac-secret"
 PLAINTEXT = b"This is a confidential lab note for CSSF3025 SecureVault.\n"
 
 
@@ -35,18 +34,23 @@ def keys(client: TestClient):
     }
 
 
-def _file(content: bytes, name: str, content_type: str = "application/octet-stream"):
-    return ("file", (name, io.BytesIO(content), content_type))
-
-
 def test_index_serves_html_with_lab_banner(client: TestClient):
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
-    text = response.text.lower()
-    assert "lab demo only" in text
-    assert "don't upload real secrets or real keys" in text or "don’t upload real secrets or real keys" in text
-    assert "securevault" in text
+    text = response.text
+    lowered = text.lower()
+    assert "lab demo only" in lowered
+    assert "don't upload real secrets or real keys" in lowered or "don’t upload real secrets or real keys" in lowered
+    assert "securevault" in lowered
+    assert "Encrypt &amp; Decrypt" in text or "Encrypt & Decrypt" in text
+    assert "Sign &amp; Verify" in text or "Sign & Verify" in text
+    assert "1-Click Tamper Demo" in text
+    assert "Generate Demo Keys" in text
+    assert "Show / Upload Keys" in text
+    assert "/api/hash" not in text
+    assert "HMAC-SHA256" not in text
+    assert "hmac-key" not in lowered
 
 
 def test_health(client: TestClient):
@@ -63,6 +67,14 @@ def test_health(client: TestClient):
 def test_keygen_requires_password(client: TestClient):
     response = client.post("/api/keygen", data={"password": ""})
     assert response.status_code == 400
+
+
+def test_hash_endpoint_removed(client: TestClient):
+    response = client.post(
+        "/api/hash",
+        files={"file": ("note.txt", io.BytesIO(PLAINTEXT), "text/plain")},
+    )
+    assert response.status_code == 404
 
 
 def test_encrypt_decrypt_roundtrip(client: TestClient, keys):
@@ -128,6 +140,26 @@ def test_decrypt_wrong_password(client: TestClient, keys):
     assert "password" in dec.json()["detail"].lower()
 
 
+def test_decrypt_wrong_key(client: TestClient, keys):
+    other = client.post("/api/keygen", data={"password": PASSWORD})
+    assert other.status_code == 200
+    enc = client.post(
+        "/api/encrypt",
+        files={"file": ("note.txt", io.BytesIO(PLAINTEXT), "text/plain")},
+        data={"public_pem_text": keys["public_pem"]},
+    )
+    dec = client.post(
+        "/api/decrypt",
+        files={"file": ("note.txt.sv", io.BytesIO(enc.content), "application/octet-stream")},
+        data={
+            "private_pem_text": other.json()["private_pem"],
+            "password": PASSWORD,
+        },
+    )
+    assert dec.status_code == 400
+    assert "wrong private key" in dec.json()["detail"].lower()
+
+
 def test_sign_and_verify(client: TestClient, keys):
     signed = client.post(
         "/api/sign",
@@ -177,28 +209,6 @@ def test_verify_detects_tampered_file(client: TestClient, keys):
     assert "failed" in body["message"].lower()
 
 
-def test_hash_and_hmac(client: TestClient):
-    response = client.post(
-        "/api/hash",
-        files={"file": ("note.txt", io.BytesIO(PLAINTEXT), "text/plain")},
-        data={"hmac_key": HMAC_KEY},
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert len(body["sha256"]) == 64
-    assert len(body["hmac_sha256"]) == 64
-    assert body["sha256"] != body["hmac_sha256"]
-    assert body["bytes"] == len(PLAINTEXT)
-
-    changed = client.post(
-        "/api/hash",
-        files={"file": ("note.txt", io.BytesIO(PLAINTEXT + b"x"), "text/plain")},
-        data={"hmac_key": HMAC_KEY},
-    )
-    assert changed.json()["sha256"] != body["sha256"]
-    assert changed.json()["hmac_sha256"] != body["hmac_sha256"]
-
-
 def test_upload_over_1mb_rejected(client: TestClient, keys):
     too_big = b"A" * (MAX_UPLOAD_BYTES + 1)
     response = client.post(
@@ -225,6 +235,7 @@ def test_tamper_demo_full_flow(client: TestClient):
     assert body["verify"]["ok"] is True
     assert body["signature_tamper"]["verify_failed"] is True
     assert body["signature_tamper"]["label"] == "TAMPER DETECTED"
-    assert body["sha256_original"] != body["signature_tamper"]["sha256_after_tamper"]
-    assert len(body["sha256_original"]) == 64
-    assert len(body["hmac_sha256"]) == 64
+    assert "sha256" not in body
+    assert "hmac_sha256" not in body
+    assert "sha256_original" not in body
+    assert "sha256_after_tamper" not in body.get("signature_tamper", {})

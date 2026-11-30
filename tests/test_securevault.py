@@ -9,10 +9,8 @@ from securevault.crypto import (
     decrypt_file,
     encrypt_file,
     generate_keypair,
-    hmac_sha256_file,
     load_private_key,
     load_public_key,
-    sha256_file,
     sign_file,
     verify_file,
 )
@@ -122,21 +120,19 @@ def test_wrong_key_cannot_verify(tmp_path: Path, alice, bob):
         verify_file(src, sig, bob["pub"])
 
 
-def test_sha256_and_hmac_change_when_file_changes(tmp_path: Path):
-    path = tmp_path / "message.txt"
-    path.write_bytes(PLAINTEXT)
-    digest = sha256_file(path)
-    mac = hmac_sha256_file(path, b"shared-secret")
-
-    assert len(digest) == 64
-    assert len(mac) == 64
-    assert digest != mac
-
-    path.write_bytes(PLAINTEXT + b"x")
-    assert sha256_file(path) != digest
-    assert hmac_sha256_file(path, b"shared-secret") != mac
-
-
 def test_wrong_password_rejected(tmp_path: Path, alice):
     with pytest.raises(SecureVaultError, match="password"):
         load_private_key(alice["priv_path"], b"not-the-password")
+
+
+def test_truncated_sv01_file_rejected(tmp_path: Path, alice):
+    src = tmp_path / "message.txt"
+    enc = tmp_path / "message.txt.sv"
+    out = tmp_path / "should-not-be-written.txt"
+    src.write_bytes(PLAINTEXT)
+    encrypt_file(src, enc, alice["pub"])
+    enc.write_bytes(enc.read_bytes()[:10])
+
+    with pytest.raises(SecureVaultError):
+        decrypt_file(enc, out, alice["priv"])
+    assert not out.exists()

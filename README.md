@@ -1,11 +1,11 @@
 # SecureVault
 
-A small command-line tool for **file encryption** and **digital signatures**.
+A small command-line tool, and a simple lab web page, for **file encryption** and **digital signatures**.
 
 This is a lab project for **CSSF3025 Cyber Security** (UPES). It is meant to
 show the Unit III ideas in working code: symmetric cryptography, asymmetric
-cryptography, message authentication, digital signatures, and a common
-application of all of them together (hybrid encryption).
+cryptography, message authentication (the AES-GCM tag), digital signatures,
+and a common application of all of them together (hybrid encryption).
 
 The tool is for coursework and local demos only. It is not a production vault.
 
@@ -16,10 +16,10 @@ The tool is for coursework and local demos only. It is not a production vault.
 | `keygen` | Builds an RSA-2048 key pair. The private key is stored as a password-protected PEM file. |
 | `encrypt` / `decrypt` | Hybrid encryption: the file is encrypted with AES-256-GCM, and that AES key is wrapped with RSA-OAEP. Everything is stored in one output file. |
 | `sign` / `verify` | RSA-PSS signatures over a file, using SHA-256. |
-| `hash` | SHA-256 of a file, with an optional HMAC-SHA256 (message authentication). |
 
 A `demo.sh` script runs the full flow on a sample text file, then flips one
-byte and shows that decrypt and verify both fail.
+byte and shows that decrypt and verify both fail. The web page has the same
+flow as three guided tabs, including a one-click tamper demo.
 
 ## Setup
 
@@ -83,17 +83,6 @@ python -m securevault verify \
 Verification checks two things at once: the file has not been changed, and
 it was signed by the owner of the matching private key.
 
-### 4. Hash a file (and optional HMAC)
-
-```bash
-python -m securevault hash --in note.txt
-python -m securevault hash --in note.txt --hmac-key 'a-shared-secret'
-```
-
-SHA-256 is a fingerprint of the file. HMAC-SHA256 is a fingerprint that also
-needs a shared secret, so it can detect both change and (if the key is kept
-secret) forgery.
-
 ## Run the demo
 
 ```bash
@@ -107,8 +96,7 @@ decrypts, signs, verifies, then:
 1. Flips one byte of the encrypted file and shows that **decrypt fails**
    (AES-GCM authentication tag mismatch).
 2. Flips one byte of the signed file and shows that **verify fails**
-   (RSA-PSS signature mismatch). It also prints the new SHA-256 so you can
-   see the hash change.
+   (RSA-PSS signature mismatch).
 
 ## Run the tests
 
@@ -117,8 +105,10 @@ python -m pytest -v
 ```
 
 The tests cover a successful encrypt/decrypt round-trip, tamper detection on
-ciphertext and on a signed file, decryption with the wrong private key, and
-a few related checks (wrong password, hash/HMAC change).
+ciphertext and on a signed file, decryption with the wrong private key,
+verification with the wrong public key, a wrong password, a truncated file,
+the web endpoints (including the 1 MB upload cap and the tamper-demo
+endpoint), and a check that the old standalone hash endpoint is gone.
 
 ## How the crypto maps to Unit III
 
@@ -129,11 +119,11 @@ signatures, and applications of cryptography.
 
 | Syllabus topic | What SecureVault uses | Why it is here |
 | --- | --- | --- |
-| Introduction to cryptography | Confidentiality, integrity, authenticity, and non-repudiation as separate goals | Encryption hides content. Hashes and MACs detect change. Signatures also bind a signer. |
+| Introduction to cryptography | Confidentiality, integrity, authenticity, and non-repudiation as separate goals | Encryption hides content. The GCM tag and the signature both detect change. Signatures also bind a signer. |
 | Symmetric key cryptography | AES-256-GCM | A single secret key encrypts the file quickly. GCM also produces an authentication tag, so a flipped byte is detected. |
 | Asymmetric key cryptography | RSA-2048 with OAEP (key wrap) and PSS (signatures) | The AES session key is encrypted to the recipient's public key. Only their private key can unwrap it. |
-| Message authentication | HMAC-SHA256, and the GCM tag | HMAC needs a shared secret and shows that a file came from someone who knows that secret. GCM does the same job for the ciphertext. |
-| Digital signatures | RSA-PSS with SHA-256 | The sender signs with a private key; anyone can verify with the public key. Unlike HMAC, the verifier cannot forge the signature. |
+| Message authentication | The AES-GCM tag | GCM authenticates the ciphertext (and the SV01 header, which is bound as associated data). A flipped byte is rejected. SHA-256 is also used inside OAEP and PSS, but there is no standalone hash or HMAC command. |
+| Digital signatures | RSA-PSS with SHA-256 | The sender signs with a private key; anyone can verify with the public key. The verifier cannot forge the signature. |
 | Applications of cryptography | Hybrid encryption of a file, plus signing | Symmetric crypto is fast for large files; asymmetric crypto solves key distribution. Real tools (TLS, age, OpenPGP) use the same pattern. |
 
 The project also touches **Unit IV (Cyber Law)** in a small way: under the
@@ -178,23 +168,35 @@ pyproject.toml        package metadata and the Vercel entrypoint
   garbage.
 - **Why PSS and OAEP, not PKCS#1 v1.5?** Both are the modern, recommended
   RSA paddings. PKCS#1 v1.5 has known weaknesses in some settings.
-- **HMAC vs a digital signature.** HMAC uses a shared secret: anyone who can
-  check it can also create it. A signature uses a private key only the signer
-  has, which is why it can support non-repudiation.
+- **Why a signature as well as GCM?** GCM answers “has this ciphertext been
+  changed?” A signature answers “was this signed with that private key?”
+  Anyone with the public key can check the signature, but they cannot forge
+  it. That is the property that supports non-repudiation.
 - **Do not invent your own crypto.** All primitives come from the
-  `cryptography` library.
+  `cryptography` library. SHA-256 is used inside RSA-OAEP and RSA-PSS, not
+  as a separate user-facing hash command.
 
 
 ## Hosting
 
 SecureVault can also run as a small website. A FastAPI app serves one page
 at `/` and exposes the same operations as the CLI under `/api/...`
-(keygen, encrypt, decrypt, sign, verify, hash, and a one-click
+(keygen, encrypt, decrypt, sign, verify, and a one-click
 `/api/tamper-demo`).
 
 The page is a **lab demo only**. Do not upload real secrets, real private
 keys, or personal files. Uploads stay in memory for the request (they are
 not written to disk), they are never logged, and they are capped at 1 MB.
+
+The page is organised as three guided tabs:
+
+1. **Encrypt & Decrypt** — a one-click “Generate Demo Keys” button fills
+   keys in the browser tab, so you do not have to paste PEM files unless
+   you open the optional “Show / Upload Keys” panel.
+2. **Sign & Verify** — the same in-tab keys, then sign a file (or a typed
+   note) and verify the `.sig`.
+3. **1-Click Tamper Demo** — encrypt/decrypt, sign/verify, then flip one
+   byte of each and show clear pass/fail cards.
 
 The deepfake detection project used GitHub + Vercel for the public page,
 and Modal for a heavy ML model. SecureVault has no model to host, so
@@ -215,13 +217,13 @@ Open http://127.0.0.1:8000/ in a browser. The CLI is unchanged:
 
 ### Deploy to Vercel from a GitHub repo
 
-Nothing has been pushed or deployed yet. When you are ready:
+Nothing in this update has been pushed or redeployed yet. When you are ready:
 
-1. Create a GitHub repository (suggested name: `p-kujur/securevault`) and
-   push this project. Do not commit `.venv/`, `demo_work/`, or private keys
-   (those paths are in `.gitignore`).
+1. Push this project to the existing GitHub repository
+   (`p-kujur/securevault`). Do not commit `.venv/`, `demo_work/`, or private
+   keys (those paths are in `.gitignore`).
 2. Go to [vercel.com](https://vercel.com), sign in with GitHub, and import
-   the repository.
+   the repository (or let it redeploy from the existing project).
 3. Leave the framework preset as FastAPI. Vercel should detect it from
    the dependencies. Do **not** set a static output directory or a custom
    build command (those would skip the Python app). The entrypoint is

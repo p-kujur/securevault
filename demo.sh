@@ -16,7 +16,6 @@ rm -rf "$DEMO_DIR"
 mkdir -p "$DEMO_DIR/keys"
 
 PASSWORD="lab-demo-password"
-HMAC_KEY="lab-hmac-secret"
 
 echo "============================================================"
 echo "SecureVault demo  (CSSF3025 Cyber Security, UPES)"
@@ -41,11 +40,7 @@ cat "$DEMO_DIR/message.txt"
 echo "-------------------------"
 echo
 
-echo "=== 3. SHA-256 and HMAC-SHA256 ==="
-"$PY" -m securevault hash --in "$DEMO_DIR/message.txt" --hmac-key "$HMAC_KEY"
-echo
-
-echo "=== 4. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ==="
+echo "=== 3. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ==="
 "$PY" -m securevault encrypt \
   --in  "$DEMO_DIR/message.txt" \
   --out "$DEMO_DIR/message.txt.sv" \
@@ -65,7 +60,7 @@ else
 fi
 echo
 
-echo "=== 5. Sign and verify (RSA-PSS + SHA-256) ==="
+echo "=== 4. Sign and verify (RSA-PSS + SHA-256) ==="
 "$PY" -m securevault sign \
   --in   "$DEMO_DIR/message.txt" \
   --sig  "$DEMO_DIR/message.txt.sig" \
@@ -78,7 +73,7 @@ echo "=== 5. Sign and verify (RSA-PSS + SHA-256) ==="
   --pub "$DEMO_DIR/keys/public.pem"
 echo
 
-echo "=== 6. Tamper demo: flip one byte in the encrypted file ==="
+echo "=== 5. Tamper demo: flip one byte in the encrypted file ==="
 "$PY" - "$DEMO_DIR/message.txt.sv" "$DEMO_DIR/message.txt.sv.tampered" << 'END_FLIP_ENC'
 import sys
 from pathlib import Path
@@ -108,7 +103,7 @@ else
 fi
 echo
 
-echo "=== 7. Tamper demo: flip one byte in the signed file ==="
+echo "=== 6. Tamper demo: flip one byte in the signed file ==="
 cp "$DEMO_DIR/message.txt" "$DEMO_DIR/message.tampered.txt"
 "$PY" - "$DEMO_DIR/message.tampered.txt" << 'END_FLIP_TXT'
 import sys
@@ -119,9 +114,6 @@ data[10] ^= 0x01
 path.write_bytes(data)
 print("Flipped 1 bit at offset 10 of the signed file.")
 END_FLIP_TXT
-
-echo "SHA-256 of the tampered file (compare with step 3):"
-"$PY" -m securevault hash --in "$DEMO_DIR/message.tampered.txt"
 
 set +e
 "$PY" -m securevault verify \

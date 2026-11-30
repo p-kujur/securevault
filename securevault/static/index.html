@@ -57,20 +57,65 @@
       margin: 0 auto 3rem;
       padding: 0 1.25rem;
     }
+    .tabs {
+      display: flex;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      margin: 0 0 0.9rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .tabs button {
+      font: 600 0.95rem var(--sans);
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -1px;
+      padding: 0.65rem 0.9rem;
+      cursor: pointer;
+    }
+    .tabs button[aria-selected="true"] {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
     section.card {
       background: var(--card);
       border: 1px solid var(--line);
       padding: 1.25rem 1.3rem 1.4rem;
-      margin: 1rem 0;
+      margin: 0 0 1rem;
     }
     section.card h2 {
       margin: 0 0 0.35rem;
       font-size: 1.15rem;
     }
-    section.card .hint {
+    .hint, .step-hint {
       margin: 0 0 1rem;
       color: var(--muted);
       font-size: 0.95rem;
+    }
+    .step {
+      margin: 1.15rem 0 0;
+      padding-top: 1.05rem;
+      border-top: 1px solid var(--line);
+    }
+    .step:first-of-type {
+      margin-top: 0.4rem;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .step-label {
+      font-weight: 700;
+      font-size: 0.82rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 0.35rem;
+    }
+    .step h3 {
+      margin: 0 0 0.3rem;
+      font-size: 1.05rem;
     }
     label {
       display: block;
@@ -91,7 +136,7 @@
     }
     textarea {
       font-family: var(--mono);
-      min-height: 7rem;
+      min-height: 6.5rem;
       resize: vertical;
     }
     .row {
@@ -99,8 +144,9 @@
       flex-wrap: wrap;
       gap: 0.75rem;
       margin-top: 0.9rem;
+      align-items: center;
     }
-    button {
+    button.action {
       font: 600 0.95rem var(--sans);
       background: var(--accent);
       color: #f6f3ec;
@@ -109,13 +155,36 @@
       cursor: pointer;
     }
     button.secondary {
+      font: 600 0.95rem var(--sans);
       background: transparent;
       color: var(--accent);
       border: 1px solid var(--accent);
+      padding: 0.5rem 0.95rem;
+      cursor: pointer;
     }
-    button:disabled {
+    button.action:disabled,
+    button.secondary:disabled {
       opacity: 0.6;
       cursor: wait;
+    }
+    .key-status {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .key-status.ready {
+      color: var(--ok-ink);
+      font-weight: 600;
+    }
+    details.keys {
+      margin-top: 0.85rem;
+      border: 1px dashed var(--line);
+      padding: 0.55rem 0.8rem 0.85rem;
+      background: #fbf8f2;
+    }
+    details.keys summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent);
     }
     .result {
       margin-top: 1rem;
@@ -131,13 +200,40 @@
     .result.show { display: block; }
     .result.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: #b7d0ba; }
     .result.fail { background: var(--fail-bg); color: var(--fail-ink); border-color: #e3b4ad; }
-    .split {
+    .cards {
       display: grid;
-      gap: 1.25rem;
+      gap: 0.75rem;
+      margin-top: 1rem;
     }
-    @media (min-width: 720px) {
-      .split { grid-template-columns: 1fr 1fr; }
+    @media (min-width: 640px) {
+      .cards { grid-template-columns: 1fr 1fr; }
     }
+    .demo-card {
+      border: 1px solid var(--line);
+      background: #f7f4ee;
+      padding: 0.85rem 0.95rem;
+    }
+    .demo-card h3 {
+      margin: 0 0 0.3rem;
+      font-size: 0.98rem;
+    }
+    .demo-card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .demo-card .tag {
+      display: inline-block;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 0.35rem;
+    }
+    .demo-card.ok { background: var(--ok-bg); border-color: #b7d0ba; }
+    .demo-card.ok .tag, .demo-card.ok h3 { color: var(--ok-ink); }
+    .demo-card.fail { background: var(--fail-bg); border-color: #e3b4ad; }
+    .demo-card.fail .tag, .demo-card.fail h3 { color: var(--fail-ink); }
     footer {
       max-width: 840px;
       margin: 0 auto;
@@ -151,7 +247,7 @@
 <body>
   <header>
     <h1>SecureVault</h1>
-    <p class="lede">A CSSF3025 Cyber Security lab demo: file encryption, digital signatures, and tamper checks.</p>
+    <p class="lede">A CSSF3025 Cyber Security lab demo: encrypt a file, sign it, and check that a one-byte change is caught.</p>
   </header>
 
   <div class="banner" role="alert">
@@ -159,114 +255,188 @@
   </div>
 
   <main>
-    <section class="card" id="tamper">
-      <h2>Tamper demo</h2>
-      <p class="hint">Runs the full flow on a short sample: generate a throwaway RSA-2048 key pair, encrypt and decrypt with AES-256-GCM + RSA-OAEP, sign and verify with RSA-PSS, then flip one bit and show that decrypt and verify both fail.</p>
+    <div class="tabs" role="tablist" aria-label="SecureVault demo steps">
+      <button type="button" role="tab" id="tab-encrypt" aria-controls="panel-encrypt" aria-selected="true">Encrypt &amp; Decrypt</button>
+      <button type="button" role="tab" id="tab-sign" aria-controls="panel-sign" aria-selected="false">Sign &amp; Verify</button>
+      <button type="button" role="tab" id="tab-tamper" aria-controls="panel-tamper" aria-selected="false">1-Click Tamper Demo</button>
+    </div>
+
+    <section class="panel card active" id="panel-encrypt" role="tabpanel" aria-labelledby="tab-encrypt">
+      <h2>Encrypt &amp; Decrypt</h2>
+      <p class="hint">The file is locked with AES-256-GCM. The AES key is wrapped with RSA-OAEP and stored in one <code>.sv</code> file (SV01 format). Limit: 1 MB.</p>
+
+      <div class="step">
+        <p class="step-label">Step 1</p>
+        <h3>Generate demo keys</h3>
+        <p class="step-hint">Creates a throwaway RSA-2048 pair and keeps it in this browser tab. You do not need to copy and paste PEM files.</p>
+        <div class="row">
+          <button type="button" class="action" id="gen-keys-enc">Generate Demo Keys</button>
+          <span class="key-status" data-key-status>No keys yet.</span>
+        </div>
+        <details class="keys" id="keys-enc">
+          <summary>Show / Upload Keys</summary>
+          <p class="step-hint">Optional. Use this only if you already have a PEM key pair.</p>
+          <label for="enc-password">Private key password</label>
+          <input type="password" id="enc-password" value="lab-demo-password" autocomplete="off">
+          <label for="enc-pub-file">Public key file</label>
+          <input type="file" id="enc-pub-file" accept=".pem,.pub,text/plain">
+          <label for="enc-pub-text">Or paste the public key</label>
+          <textarea id="enc-pub-text" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+          <label for="enc-priv-file">Private key file</label>
+          <input type="file" id="enc-priv-file" accept=".pem,text/plain">
+          <label for="enc-priv-text">Or paste the private key</label>
+          <textarea id="enc-priv-text" placeholder="-----BEGIN ENCRYPTED PRIVATE KEY-----"></textarea>
+          <div class="row">
+            <button type="button" class="secondary" id="use-custom-enc">Use these keys</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="step">
+        <p class="step-label">Step 2</p>
+        <h3>Choose a file, or type a short note</h3>
+        <label for="enc-file">File to encrypt</label>
+        <input type="file" id="enc-file">
+        <label for="enc-text">Or type the text here</label>
+        <textarea id="enc-text" placeholder="Type a short lab note…">This is a confidential lab note for CSSF3025 SecureVault.
+If even one byte changes, the signature or the GCM tag should fail.
+</textarea>
+        <div class="row">
+          <button type="button" class="action" id="run-encrypt">Encrypt</button>
+        </div>
+        <div class="result" id="encrypt-result"></div>
+      </div>
+
+      <div class="step">
+        <p class="step-label">Step 3</p>
+        <h3>Decrypt the <code>.sv</code> file</h3>
+        <p class="step-hint">Upload the encrypted file, or decrypt the one you just made. Only the matching private key can unwrap the AES key. A flipped byte is rejected.</p>
+        <label for="dec-file">Encrypted <code>.sv</code> file</label>
+        <input type="file" id="dec-file">
+        <div class="row">
+          <button type="button" class="action" id="run-decrypt">Decrypt</button>
+          <button type="button" class="secondary" id="run-decrypt-last" disabled>Decrypt the file I just encrypted</button>
+        </div>
+        <div class="result" id="decrypt-result"></div>
+      </div>
+    </section>
+
+    <section class="panel card" id="panel-sign" role="tabpanel" aria-labelledby="tab-sign" hidden>
+      <h2>Sign &amp; Verify</h2>
+      <p class="hint">RSA-PSS with SHA-256. The signature is a separate <code>.sig</code> file. Verification checks two things at once: the file has not changed, and it was signed with the matching private key.</p>
+
+      <div class="step">
+        <p class="step-label">Step 1</p>
+        <h3>Use the demo keys</h3>
+        <p class="step-hint">The same in-tab keys from Encrypt &amp; Decrypt are used here. Generate a new pair if you have not already.</p>
+        <div class="row">
+          <button type="button" class="action" id="gen-keys-sign">Generate Demo Keys</button>
+          <span class="key-status" data-key-status>No keys yet.</span>
+        </div>
+        <details class="keys" id="keys-sign">
+          <summary>Show / Upload Keys</summary>
+          <p class="step-hint">Optional. Use this only if you already have a PEM key pair.</p>
+          <label for="sign-password">Private key password</label>
+          <input type="password" id="sign-password" value="lab-demo-password" autocomplete="off">
+          <label for="sign-pub-file">Public key file</label>
+          <input type="file" id="sign-pub-file" accept=".pem,.pub,text/plain">
+          <label for="sign-pub-text">Or paste the public key</label>
+          <textarea id="sign-pub-text" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+          <label for="sign-priv-file">Private key file</label>
+          <input type="file" id="sign-priv-file" accept=".pem,text/plain">
+          <label for="sign-priv-text">Or paste the private key</label>
+          <textarea id="sign-priv-text" placeholder="-----BEGIN ENCRYPTED PRIVATE KEY-----"></textarea>
+          <div class="row">
+            <button type="button" class="secondary" id="use-custom-sign">Use these keys</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="step">
+        <p class="step-label">Step 2</p>
+        <h3>Sign a file, or type a short note</h3>
+        <label for="sign-file">File to sign</label>
+        <input type="file" id="sign-file">
+        <label for="sign-text">Or type the text here</label>
+        <textarea id="sign-text" placeholder="Type a short lab note…">This is a confidential lab note for CSSF3025 SecureVault.
+If even one byte changes, the signature or the GCM tag should fail.
+</textarea>
+        <div class="row">
+          <button type="button" class="action" id="run-sign">Sign</button>
+        </div>
+        <div class="result" id="sign-result"></div>
+      </div>
+
+      <div class="step">
+        <p class="step-label">Step 3</p>
+        <h3>Verify the signature</h3>
+        <p class="step-hint">Upload the file and its <code>.sig</code>, or verify the note you just signed.</p>
+        <label for="ver-file">File to check</label>
+        <input type="file" id="ver-file">
+        <label for="ver-sig">Signature (<code>.sig</code>)</label>
+        <input type="file" id="ver-sig">
+        <div class="row">
+          <button type="button" class="action" id="run-verify">Verify</button>
+          <button type="button" class="secondary" id="run-verify-last" disabled>Verify the file I just signed</button>
+        </div>
+        <div class="result" id="verify-result"></div>
+      </div>
+    </section>
+
+    <section class="panel card" id="panel-tamper" role="tabpanel" aria-labelledby="tab-tamper" hidden>
+      <h2>1-Click Tamper Demo</h2>
+      <p class="hint">Runs the full lab flow on a short sample: make a throwaway RSA-2048 pair, encrypt and decrypt, sign and verify, then flip one bit in the ciphertext and one bit in the signed file. You should see a clear fail on both tamper checks.</p>
       <label for="sample-text">Sample text</label>
       <textarea id="sample-text">This is a confidential lab note for CSSF3025 SecureVault.
 If even one byte changes, the signature or the GCM tag should fail.
 </textarea>
       <div class="row">
-        <button type="button" id="run-tamper">Run tamper demo</button>
+        <button type="button" class="action" id="run-tamper">Run tamper demo</button>
       </div>
+      <div id="tamper-cards" class="cards" hidden></div>
       <div class="result" id="tamper-result"></div>
-    </section>
-
-    <section class="card" id="keygen">
-      <h2>Generate a demo key pair</h2>
-      <p class="hint">Creates an RSA-2048 pair. The private key is password-protected. These keys stay in this browser tab so you can encrypt or sign below. They are throwaway lab keys.</p>
-      <label for="key-password">Password for the private key</label>
-      <input type="password" id="key-password" value="lab-demo-password" autocomplete="off">
-      <div class="row">
-        <button type="button" id="run-keygen">Generate key pair</button>
-        <button type="button" class="secondary" id="download-priv" disabled>Download private.pem</button>
-        <button type="button" class="secondary" id="download-pub" disabled>Download public.pem</button>
-      </div>
-      <div class="result" id="keygen-result"></div>
-    </section>
-
-    <div class="split">
-      <section class="card" id="encrypt">
-        <h2>Encrypt</h2>
-        <p class="hint">Hybrid encryption: AES-256-GCM for the file, RSA-OAEP to wrap the AES key. Output is an <code>.sv</code> file (SV01 format). Limit: 1 MB.</p>
-        <label for="enc-file">File to encrypt</label>
-        <input type="file" id="enc-file">
-        <label for="enc-pub">Public key (or use the generated one)</label>
-        <input type="file" id="enc-pub" accept=".pem,.pub,text/plain">
-        <div class="row">
-          <button type="button" id="run-encrypt">Encrypt</button>
-        </div>
-        <div class="result" id="encrypt-result"></div>
-      </section>
-
-      <section class="card" id="decrypt">
-        <h2>Decrypt</h2>
-        <p class="hint">Only the matching private key can unwrap the AES key. A flipped byte in the ciphertext is rejected (GCM tag mismatch).</p>
-        <label for="dec-file">Encrypted <code>.sv</code> file</label>
-        <input type="file" id="dec-file">
-        <label for="dec-priv">Private key (or use the generated one)</label>
-        <input type="file" id="dec-priv" accept=".pem,text/plain">
-        <label for="dec-password">Private key password</label>
-        <input type="password" id="dec-password" value="lab-demo-password" autocomplete="off">
-        <div class="row">
-          <button type="button" id="run-decrypt">Decrypt</button>
-        </div>
-        <div class="result" id="decrypt-result"></div>
-      </section>
-    </div>
-
-    <div class="split">
-      <section class="card" id="sign">
-        <h2>Sign</h2>
-        <p class="hint">RSA-PSS with SHA-256. The signature is a separate <code>.sig</code> file.</p>
-        <label for="sign-file">File to sign</label>
-        <input type="file" id="sign-file">
-        <label for="sign-priv">Private key (or use the generated one)</label>
-        <input type="file" id="sign-priv" accept=".pem,text/plain">
-        <label for="sign-password">Private key password</label>
-        <input type="password" id="sign-password" value="lab-demo-password" autocomplete="off">
-        <div class="row">
-          <button type="button" id="run-sign">Sign</button>
-        </div>
-        <div class="result" id="sign-result"></div>
-      </section>
-
-      <section class="card" id="verify">
-        <h2>Verify</h2>
-        <p class="hint">Checks two things at once: the file has not changed, and it was signed by the matching private key.</p>
-        <label for="ver-file">Original (or maybe-tampered) file</label>
-        <input type="file" id="ver-file">
-        <label for="ver-sig">Signature (<code>.sig</code>)</label>
-        <input type="file" id="ver-sig">
-        <label for="ver-pub">Public key (or use the generated one)</label>
-        <input type="file" id="ver-pub" accept=".pem,.pub,text/plain">
-        <div class="row">
-          <button type="button" id="run-verify">Verify</button>
-        </div>
-        <div class="result" id="verify-result"></div>
-      </section>
-    </div>
-
-    <section class="card" id="hash">
-      <h2>Hash and HMAC</h2>
-      <p class="hint">SHA-256 is a fingerprint of the file. HMAC-SHA256 also needs a shared secret, so it can detect both change and (if the key is kept secret) forgery.</p>
-      <label for="hash-file">File</label>
-      <input type="file" id="hash-file">
-      <label for="hmac-key">HMAC key (optional)</label>
-      <input type="text" id="hmac-key" value="lab-hmac-secret" autocomplete="off">
-      <div class="row">
-        <button type="button" id="run-hash">Hash</button>
-      </div>
-      <div class="result" id="hash-result"></div>
     </section>
   </main>
 
   <footer>
-    Uploads are capped at 1 MB and are not written to disk on the server. The same operations are available as a CLI: <code>python -m securevault</code>. Coursework only — not a production vault.
+    Uploads are capped at 1 MB and are not written to disk on the server. Keys stay in this browser tab only. The same operations are available as a CLI: <code>python -m securevault</code>. Coursework only — not a production vault.
   </footer>
 
   <script>
-    const state = { privatePem: "", publicPem: "" };
+    const DEMO_PASSWORD = "lab-demo-password";
+    const state = {
+      privatePem: "",
+      publicPem: "",
+      password: DEMO_PASSWORD,
+      lastSv: null,
+      lastSvName: "",
+      lastPlain: null,
+      lastPlainName: "",
+      lastSig: null,
+      lastSigName: ""
+    };
+
+    const tabs = [
+      { btn: "tab-encrypt", panel: "panel-encrypt" },
+      { btn: "tab-sign", panel: "panel-sign" },
+      { btn: "tab-tamper", panel: "panel-tamper" }
+    ];
+
+    function showTab(id) {
+      tabs.forEach(({ btn, panel }) => {
+        const selected = btn === id;
+        const button = document.getElementById(btn);
+        const el = document.getElementById(panel);
+        button.setAttribute("aria-selected", selected ? "true" : "false");
+        el.classList.toggle("active", selected);
+        if (selected) el.removeAttribute("hidden");
+        else el.setAttribute("hidden", "");
+      });
+    }
+
+    tabs.forEach(({ btn }) => {
+      document.getElementById(btn).addEventListener("click", () => showTab(btn));
+    });
 
     function show(id, text, kind) {
       const el = document.getElementById(id);
@@ -319,95 +489,135 @@ If even one byte changes, the signature or the GCM tag should fail.
       return plain ? plain[1] : fallback;
     }
 
-    async function readFileAsText(input) {
-      if (!input.files || !input.files[0]) return "";
-      return await input.files[0].text();
-    }
-
     function setBusy(btn, busy) {
       btn.disabled = busy;
     }
 
-    document.getElementById("run-tamper").addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      setBusy(btn, true);
-      const form = new FormData();
-      form.append("text", document.getElementById("sample-text").value);
-      try {
-        const { json } = await api("/api/tamper-demo", form);
-        const ct = json.ciphertext_tamper || {};
-        const st = json.signature_tamper || {};
-        const lines = [
-          "1. Keygen: RSA-" + (json.keygen && json.keygen.key_size) + " pair created.",
-          "2. SHA-256: " + json.sha256_original,
-          "   HMAC-SHA256: " + json.hmac_sha256,
-          "3. Encrypt: " + (json.encrypt && json.encrypt.ciphertext_bytes) + " byte SV01 file.",
-          "4. Decrypt: " + (json.decrypt && json.decrypt.matches_original ? "recovered plaintext matches." : "MISMATCH"),
-          "5. Flip 1 bit of the ciphertext at offset " + ct.flipped_bit_offset + ".",
-          "   " + ct.label + ": " + (ct.error || ""),
-          "6. Sign: RSA-PSS signature (" + (json.sign && json.sign.signature_bytes) + " bytes), verify OK.",
-          "7. Flip 1 bit of the signed file at offset " + st.flipped_bit_offset + ".",
-          "   SHA-256 after tamper: " + st.sha256_after_tamper,
-          "   " + st.label + ": " + (st.error || "")
-        ];
-        const ok = ct.decrypt_failed && st.verify_failed && json.decrypt && json.decrypt.matches_original;
-        show("tamper-result", lines.join("\n"), ok ? "ok" : "fail");
-      } catch (err) {
-        show("tamper-result", err.message, "fail");
-      } finally {
-        setBusy(btn, false);
-      }
-    });
+    function setKeyStatus() {
+      const ready = !!(state.publicPem && state.privatePem);
+      document.querySelectorAll("[data-key-status]").forEach((el) => {
+        if (ready) {
+          el.textContent = "Demo keys ready in this tab.";
+          el.classList.add("ready");
+        } else {
+          el.textContent = "No keys yet.";
+          el.classList.remove("ready");
+        }
+      });
+    }
 
-    document.getElementById("run-keygen").addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
+    function fillKeyFields() {
+      const pub = state.publicPem || "";
+      const priv = state.privatePem || "";
+      const pw = state.password || DEMO_PASSWORD;
+      ["enc-pub-text", "sign-pub-text"].forEach((id) => { document.getElementById(id).value = pub; });
+      ["enc-priv-text", "sign-priv-text"].forEach((id) => { document.getElementById(id).value = priv; });
+      ["enc-password", "sign-password"].forEach((id) => { document.getElementById(id).value = pw; });
+    }
+
+    async function generateDemoKeys(btn) {
       setBusy(btn, true);
       const form = new FormData();
-      form.append("password", document.getElementById("key-password").value);
+      form.append("password", state.password || DEMO_PASSWORD);
       try {
         const { json } = await api("/api/keygen", form);
         state.privatePem = json.private_pem;
         state.publicPem = json.public_pem;
-        document.getElementById("download-priv").disabled = false;
-        document.getElementById("download-pub").disabled = false;
-        document.getElementById("dec-password").value = document.getElementById("key-password").value;
-        document.getElementById("sign-password").value = document.getElementById("key-password").value;
-        show(
-          "keygen-result",
-          json.note + "\n\n--- public.pem ---\n" + json.public_pem + "\n--- private.pem is ready (password-protected). Download it or use it in the forms below. ---",
-          "ok"
-        );
-      } catch (err) {
-        show("keygen-result", err.message, "fail");
+        state.password = state.password || DEMO_PASSWORD;
+        fillKeyFields();
+        setKeyStatus();
+        return "RSA-" + json.key_size + " demo key pair created. Keys stay in this tab only.";
       } finally {
         setBusy(btn, false);
       }
+    }
+
+    async function readMaybeFile(input) {
+      if (!input.files || !input.files[0]) return "";
+      return await input.files[0].text();
+    }
+
+    async function applyCustomKeys(prefix, resultId) {
+      const pw = document.getElementById(prefix + "-password").value;
+      let pub = (await readMaybeFile(document.getElementById(prefix + "-pub-file"))).trim();
+      if (!pub) pub = document.getElementById(prefix + "-pub-text").value.trim();
+      let priv = (await readMaybeFile(document.getElementById(prefix + "-priv-file"))).trim();
+      if (!priv) priv = document.getElementById(prefix + "-priv-text").value.trim();
+      if (!pub || !priv) {
+        show(resultId, "A public key and a private key are required.", "fail");
+        return false;
+      }
+      if (!pw) {
+        show(resultId, "A non-empty password is required for the private key.", "fail");
+        return false;
+      }
+      state.publicPem = pub;
+      state.privatePem = priv;
+      state.password = pw;
+      fillKeyFields();
+      setKeyStatus();
+      return true;
+    }
+
+    async function payloadFrom(fileInput, textInput, defaultName) {
+      const file = fileInput.files && fileInput.files[0];
+      if (file) return { blob: file, name: file.name };
+      const text = textInput.value;
+      if (text && text.length) {
+        return { blob: new Blob([text], { type: "text/plain" }), name: defaultName };
+      }
+      return null;
+    }
+
+    document.getElementById("gen-keys-enc").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      try {
+        const msg = await generateDemoKeys(btn);
+        show("encrypt-result", msg, "ok");
+      } catch (err) {
+        show("encrypt-result", err.message, "fail");
+      }
     });
 
-    function pemDownload(kind) {
-      const pem = kind === "priv" ? state.privatePem : state.publicPem;
-      const name = kind === "priv" ? "private.pem" : "public.pem";
-      if (!pem) return;
-      downloadBlob(new Blob([pem], { type: "application/x-pem-file" }), name);
-    }
-    document.getElementById("download-priv").addEventListener("click", () => pemDownload("priv"));
-    document.getElementById("download-pub").addEventListener("click", () => pemDownload("pub"));
+    document.getElementById("gen-keys-sign").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      try {
+        const msg = await generateDemoKeys(btn);
+        show("sign-result", msg, "ok");
+      } catch (err) {
+        show("sign-result", err.message, "fail");
+      }
+    });
+
+    document.getElementById("use-custom-enc").addEventListener("click", async () => {
+      if (await applyCustomKeys("enc", "encrypt-result")) {
+        show("encrypt-result", "Using the keys you provided. They stay in this tab only.", "ok");
+      }
+    });
+
+    document.getElementById("use-custom-sign").addEventListener("click", async () => {
+      if (await applyCustomKeys("sign", "sign-result")) {
+        show("sign-result", "Using the keys you provided. They stay in this tab only.", "ok");
+      }
+    });
 
     document.getElementById("run-encrypt").addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
-      const file = document.getElementById("enc-file").files[0];
-      if (!file) { show("encrypt-result", "Choose a file to encrypt.", "fail"); return; }
+      const payload = await payloadFrom(document.getElementById("enc-file"), document.getElementById("enc-text"), "note.txt");
+      if (!payload) { show("encrypt-result", "Choose a file or type a short note to encrypt.", "fail"); return; }
+      if (!state.publicPem) { show("encrypt-result", "Generate demo keys first (or upload your own in Show / Upload Keys).", "fail"); return; }
       setBusy(btn, true);
       const form = new FormData();
-      form.append("file", file, file.name);
-      const pubFile = document.getElementById("enc-pub").files[0];
-      if (pubFile) form.append("public_pem", pubFile, pubFile.name);
-      else if (state.publicPem) form.append("public_pem_text", state.publicPem);
+      form.append("file", payload.blob, payload.name);
+      form.append("public_pem_text", state.publicPem);
       try {
         const { blob, res } = await api("/api/encrypt", form);
-        const name = filenameFrom(res, file.name + ".sv");
+        const name = filenameFrom(res, payload.name + ".sv");
+        state.lastSv = blob;
+        state.lastSvName = name;
+        document.getElementById("run-decrypt-last").disabled = false;
         downloadBlob(blob, name);
-        show("encrypt-result", "Encrypted. Downloaded " + name + " (" + blob.size + " bytes).", "ok");
+        show("encrypt-result", "Encrypted. Downloaded " + name + " (" + blob.size + " bytes, SV01).", "ok");
       } catch (err) {
         show("encrypt-result", err.message, "fail");
       } finally {
@@ -415,43 +625,55 @@ If even one byte changes, the signature or the GCM tag should fail.
       }
     });
 
-    document.getElementById("run-decrypt").addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      const file = document.getElementById("dec-file").files[0];
-      if (!file) { show("decrypt-result", "Choose an encrypted .sv file.", "fail"); return; }
+    async function decryptBlob(btn, file, name) {
+      if (!state.privatePem) { show("decrypt-result", "Generate demo keys first (or upload your own in Show / Upload Keys).", "fail"); return; }
+      if (!state.password) { show("decrypt-result", "A private key password is required.", "fail"); return; }
       setBusy(btn, true);
       const form = new FormData();
-      form.append("file", file, file.name);
-      form.append("password", document.getElementById("dec-password").value);
-      const privFile = document.getElementById("dec-priv").files[0];
-      if (privFile) form.append("private_pem", privFile, privFile.name);
-      else if (state.privatePem) form.append("private_pem_text", state.privatePem);
+      form.append("file", file, name);
+      form.append("private_pem_text", state.privatePem);
+      form.append("password", state.password);
       try {
         const { blob, res } = await api("/api/decrypt", form);
-        const name = filenameFrom(res, "recovered.bin");
-        downloadBlob(blob, name);
-        show("decrypt-result", "Decrypted. Downloaded " + name + " (" + blob.size + " bytes).", "ok");
+        const outName = filenameFrom(res, "recovered.bin");
+        downloadBlob(blob, outName);
+        show("decrypt-result", "Decrypted. Downloaded " + outName + " (" + blob.size + " bytes).", "ok");
       } catch (err) {
         show("decrypt-result", err.message, "fail");
       } finally {
         setBusy(btn, false);
       }
+    }
+
+    document.getElementById("run-decrypt").addEventListener("click", async (ev) => {
+      const file = document.getElementById("dec-file").files[0];
+      if (!file) { show("decrypt-result", "Choose an encrypted .sv file, or encrypt one first.", "fail"); return; }
+      await decryptBlob(ev.currentTarget, file, file.name);
+    });
+
+    document.getElementById("run-decrypt-last").addEventListener("click", async (ev) => {
+      if (!state.lastSv) { show("decrypt-result", "Encrypt a file first.", "fail"); return; }
+      await decryptBlob(ev.currentTarget, state.lastSv, state.lastSvName || "note.txt.sv");
     });
 
     document.getElementById("run-sign").addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
-      const file = document.getElementById("sign-file").files[0];
-      if (!file) { show("sign-result", "Choose a file to sign.", "fail"); return; }
+      const payload = await payloadFrom(document.getElementById("sign-file"), document.getElementById("sign-text"), "note.txt");
+      if (!payload) { show("sign-result", "Choose a file or type a short note to sign.", "fail"); return; }
+      if (!state.privatePem) { show("sign-result", "Generate demo keys first (or upload your own in Show / Upload Keys).", "fail"); return; }
       setBusy(btn, true);
       const form = new FormData();
-      form.append("file", file, file.name);
-      form.append("password", document.getElementById("sign-password").value);
-      const privFile = document.getElementById("sign-priv").files[0];
-      if (privFile) form.append("private_pem", privFile, privFile.name);
-      else if (state.privatePem) form.append("private_pem_text", state.privatePem);
+      form.append("file", payload.blob, payload.name);
+      form.append("private_pem_text", state.privatePem);
+      form.append("password", state.password);
       try {
         const { blob, res } = await api("/api/sign", form);
-        const name = filenameFrom(res, file.name + ".sig");
+        const name = filenameFrom(res, payload.name + ".sig");
+        state.lastPlain = payload.blob;
+        state.lastPlainName = payload.name;
+        state.lastSig = blob;
+        state.lastSigName = name;
+        document.getElementById("run-verify-last").disabled = false;
         downloadBlob(blob, name);
         show("sign-result", "Signed. Downloaded " + name + " (" + blob.size + " bytes).", "ok");
       } catch (err) {
@@ -461,18 +683,13 @@ If even one byte changes, the signature or the GCM tag should fail.
       }
     });
 
-    document.getElementById("run-verify").addEventListener("click", async (ev) => {
-      const btn = ev.currentTarget;
-      const file = document.getElementById("ver-file").files[0];
-      const sig = document.getElementById("ver-sig").files[0];
-      if (!file || !sig) { show("verify-result", "Choose both the file and its signature.", "fail"); return; }
+    async function verifyPair(btn, file, fileName, sig, sigName) {
+      if (!state.publicPem) { show("verify-result", "Generate demo keys first (or upload your own in Show / Upload Keys).", "fail"); return; }
       setBusy(btn, true);
       const form = new FormData();
-      form.append("file", file, file.name);
-      form.append("signature", sig, sig.name);
-      const pubFile = document.getElementById("ver-pub").files[0];
-      if (pubFile) form.append("public_pem", pubFile, pubFile.name);
-      else if (state.publicPem) form.append("public_pem_text", state.publicPem);
+      form.append("file", file, fileName);
+      form.append("signature", sig, sigName);
+      form.append("public_pem_text", state.publicPem);
       try {
         const { json } = await api("/api/verify", form);
         show("verify-result", json.message, json.valid ? "ok" : "fail");
@@ -481,28 +698,81 @@ If even one byte changes, the signature or the GCM tag should fail.
       } finally {
         setBusy(btn, false);
       }
+    }
+
+    document.getElementById("run-verify").addEventListener("click", async (ev) => {
+      const file = document.getElementById("ver-file").files[0];
+      const sig = document.getElementById("ver-sig").files[0];
+      if (!file || !sig) { show("verify-result", "Choose both the file and its signature, or sign a file first.", "fail"); return; }
+      await verifyPair(ev.currentTarget, file, file.name, sig, sig.name);
     });
 
-    document.getElementById("run-hash").addEventListener("click", async (ev) => {
+    document.getElementById("run-verify-last").addEventListener("click", async (ev) => {
+      if (!state.lastPlain || !state.lastSig) { show("verify-result", "Sign a file first.", "fail"); return; }
+      await verifyPair(ev.currentTarget, state.lastPlain, state.lastPlainName || "note.txt", state.lastSig, state.lastSigName || "note.txt.sig");
+    });
+
+    document.getElementById("run-tamper").addEventListener("click", async (ev) => {
       const btn = ev.currentTarget;
-      const file = document.getElementById("hash-file").files[0];
-      if (!file) { show("hash-result", "Choose a file to hash.", "fail"); return; }
       setBusy(btn, true);
       const form = new FormData();
-      form.append("file", file, file.name);
-      const hmac = document.getElementById("hmac-key").value;
-      if (hmac) form.append("hmac_key", hmac);
+      form.append("text", document.getElementById("sample-text").value);
+      const cards = document.getElementById("tamper-cards");
       try {
-        const { json } = await api("/api/hash", form);
-        let text = "SHA-256: " + json.sha256 + "\nSize: " + json.bytes + " bytes";
-        if (json.hmac_sha256) text += "\nHMAC-SHA256: " + json.hmac_sha256;
-        show("hash-result", text, "ok");
+        const { json } = await api("/api/tamper-demo", form);
+        const ct = json.ciphertext_tamper || {};
+        const st = json.signature_tamper || {};
+        const decryptOk = json.decrypt && json.decrypt.matches_original;
+        const items = [
+          {
+            title: "Keygen",
+            ok: !!(json.keygen && json.keygen.ok),
+            body: "RSA-" + (json.keygen && json.keygen.key_size) + " throwaway key pair created."
+          },
+          {
+            title: "Encrypt & decrypt",
+            ok: decryptOk,
+            body: decryptOk
+              ? "Recovered plaintext matches. Ciphertext is " + (json.encrypt && json.encrypt.ciphertext_bytes) + " bytes (SV01)."
+              : "The recovered file did not match the original."
+          },
+          {
+            title: "Ciphertext tamper",
+            ok: !!ct.decrypt_failed,
+            body: "Flipped 1 bit at offset " + ct.flipped_bit_offset + ". " + (ct.label || "") + (ct.error ? " — " + ct.error : "")
+          },
+          {
+            title: "Sign & verify",
+            ok: !!(json.sign && json.sign.ok && json.verify && json.verify.ok),
+            body: "RSA-PSS signature (" + (json.sign && json.sign.signature_bytes) + " bytes) verified on the unchanged file."
+          },
+          {
+            title: "Signature tamper",
+            ok: !!st.verify_failed,
+            body: "Flipped 1 bit at offset " + st.flipped_bit_offset + ". " + (st.label || "") + (st.error ? " — " + st.error : "")
+          }
+        ];
+        cards.hidden = false;
+        cards.innerHTML = items.map((item) => {
+          const kind = item.ok ? "ok" : "fail";
+          const tag = item.ok ? "Pass" : "Fail";
+          return '<article class="demo-card ' + kind + '"><div class="tag">' + tag + '</div><h3>' + item.title + '</h3><p>' + item.body + '</p></article>';
+        }).join("");
+        const allOk = items.every((item) => item.ok);
+        show("tamper-result", allOk
+          ? "Tamper demo passed: decrypt and verify both caught the one-byte change."
+          : "Tamper demo did not pass every check. See the cards above.",
+          allOk ? "ok" : "fail");
       } catch (err) {
-        show("hash-result", err.message, "fail");
+        cards.hidden = true;
+        cards.innerHTML = "";
+        show("tamper-result", err.message, "fail");
       } finally {
         setBusy(btn, false);
       }
     });
+
+    setKeyStatus();
   </script>
 </body>
 </html>

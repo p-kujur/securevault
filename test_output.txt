@@ -2,6 +2,8 @@
 platform linux -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- /workspace/cs_project/securevault/.venv/bin/python
 cachedir: .pytest_cache
 rootdir: /workspace/cs_project/securevault
+configfile: pyproject.toml
+plugins: anyio-4.16.0
 collecting ... collected 8 items
 
 tests/test_securevault.py::test_encrypt_decrypt_roundtrip PASSED         [ 12%]
@@ -10,7 +12,7 @@ tests/test_securevault.py::test_wrong_key_cannot_decrypt PASSED          [ 37%]
 tests/test_securevault.py::test_sign_verify_roundtrip PASSED             [ 50%]
 tests/test_securevault.py::test_tamper_detection_on_signed_file PASSED   [ 62%]
 tests/test_securevault.py::test_wrong_key_cannot_verify PASSED           [ 75%]
-tests/test_securevault.py::test_sha256_and_hmac_change_when_file_changes PASSED [ 87%]
-tests/test_securevault.py::test_wrong_password_rejected PASSED           [100%]
+tests/test_securevault.py::test_wrong_password_rejected PASSED           [ 87%]
+tests/test_securevault.py::test_truncated_sv01_file_rejected PASSED      [100%]
 
 ============================== 8 passed in 0.71s ===============================

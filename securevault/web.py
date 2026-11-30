@@ -22,10 +22,8 @@ from securevault.crypto import (
     decrypt_bytes,
     encrypt_bytes,
     generate_keypair_bytes,
-    hmac_sha256_bytes,
     load_private_key_bytes,
     load_public_key_bytes,
-    sha256_bytes,
     sign_bytes,
     verify_bytes,
 )
@@ -39,15 +37,14 @@ SAMPLE_TEXT = (
     "If even one byte changes, the signature or the GCM tag should fail.\n"
 )
 DEMO_PASSWORD = "lab-demo-password"
-DEMO_HMAC_KEY = "lab-hmac-secret"
 
 app = FastAPI(
     title="SecureVault",
     version=__version__,
     description=(
-        "CSSF3025 lab demo: AES-256-GCM + RSA-OAEP hybrid encryption, "
-        "RSA-PSS signatures, SHA-256 and HMAC. Lab use only — do not "
-        "upload real secrets or real keys."
+        "CSSF3025 lab demo: AES-256-GCM + RSA-OAEP hybrid encryption "
+        "and RSA-PSS signatures. Lab use only — do not upload real "
+        "secrets or real keys."
     ),
     docs_url=None,
     redoc_url=None,
@@ -265,46 +262,21 @@ async def verify(
     return {"valid": True, "message": "Signature is valid."}
 
 
-@app.post("/api/hash")
-async def hash_file(
-    file: Annotated[UploadFile, File()],
-    hmac_key: Annotated[Optional[str], Form()] = None,
-) -> dict:
-    data = await _read_upload(file, field=file.filename or "file")
-    result = {
-        "sha256": sha256_bytes(data),
-        "hmac_sha256": None,
-        "bytes": len(data),
-    }
-    if hmac_key:
-        key = _limit_text(hmac_key, field="hmac_key", max_bytes=MAX_PASSWORD_BYTES)
-        try:
-            result["hmac_sha256"] = hmac_sha256_bytes(data, key)
-        except SecureVaultError as exc:
-            raise _http_vault(exc) from exc
-    return result
-
-
 @app.post("/api/tamper-demo")
 async def tamper_demo(
     text: Annotated[Optional[str], Form()] = None,
     password: Annotated[Optional[str], Form()] = None,
-    hmac_key: Annotated[Optional[str], Form()] = None,
 ) -> JSONResponse:
-    sample = (text if text is not None else SAMPLE_TEXT)
     # Allow an empty body to mean the default sample; a provided empty
     # string is still a valid (empty) message.
     if text is None:
         sample = SAMPLE_TEXT
+    else:
+        sample = text
     sample_bytes = _limit_text(sample, field="text", max_bytes=MAX_UPLOAD_BYTES)
     pw = _limit_text(
         password or DEMO_PASSWORD,
         field="password",
-        max_bytes=MAX_PASSWORD_BYTES,
-    )
-    mac_key = _limit_text(
-        hmac_key or DEMO_HMAC_KEY,
-        field="hmac_key",
         max_bytes=MAX_PASSWORD_BYTES,
     )
 
@@ -312,9 +284,6 @@ async def tamper_demo(
         priv_pem, pub_pem = generate_keypair_bytes(pw)
         private_key = load_private_key_bytes(priv_pem, pw)
         public_key = load_public_key_bytes(pub_pem)
-
-        digest = sha256_bytes(sample_bytes)
-        mac = hmac_sha256_bytes(sample_bytes, mac_key)
 
         blob = encrypt_bytes(sample_bytes, public_key)
         recovered = decrypt_bytes(blob, private_key)
@@ -346,16 +315,12 @@ async def tamper_demo(
         except SecureVaultError as exc:
             sig_failed = True
             sig_error = str(exc)
-
-        digest_after = sha256_bytes(bytes(tampered_msg) if tampered_msg else b"x")
     except SecureVaultError as exc:
         raise _http_vault(exc) from exc
 
     payload = {
         "sample_text": sample_bytes.decode("utf-8", errors="replace"),
         "keygen": {"ok": True, "key_size": RSA_KEY_SIZE},
-        "sha256_original": digest,
-        "hmac_sha256": mac,
         "encrypt": {
             "ok": True,
             "ciphertext_bytes": len(blob),
@@ -376,7 +341,6 @@ async def tamper_demo(
             "flipped_bit_offset": sig_offset if tampered_msg else None,
             "verify_failed": sig_failed,
             "error": sig_error,
-            "sha256_after_tamper": digest_after,
             "label": "TAMPER DETECTED" if sig_failed else "TAMPER NOT DETECTED",
         },
     }

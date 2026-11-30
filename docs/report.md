@@ -2,9 +2,9 @@
 
 **Project report**  
 Course: CSSF3025 Cyber Security, UPES  
-Tool: SecureVault (Python command-line program)
+Tool: SecureVault (Python command-line program and a small lab web page)
 
-This report describes a small lab project that encrypts files, checks them for tampering, and signs them. The results quoted later are copied from real runs of `demo.sh` and `pytest`, saved in `demo_output.txt` and `test_output.txt`. They have not been rewritten.
+This report describes a small lab project that encrypts files, checks them for tampering, and signs them. The results quoted later are copied from real runs of `demo.sh`, `pytest`, and a local web-server check, saved in `demo_output.txt`, `test_output.txt`, `test_output_web.txt` and `web_demo_output.txt`. They have not been rewritten.
 
 ---
 
@@ -16,8 +16,7 @@ In plain terms, the tool should be able to:
 
 - hide the contents of a file so that only the person with the right private key can open it (confidentiality);
 - detect if even one byte of an encrypted or signed file has been changed (integrity);
-- attach a signature that can be checked with a public key (authenticity, and the technical idea of non-repudiation);
-- show a message authentication code as well, using HMAC-SHA256.
+- attach a signature that can be checked with a public key (authenticity, and the technical idea of non-repudiation).
 
 The project is for coursework and local demonstration only. It is not a production vault, and it is not a legally valid electronic signature under the Information Technology Act, 2000. That distinction is explained in the cyber law section.
 
@@ -27,9 +26,9 @@ If you only use a password or a shared secret, two people who can check a file c
 
 The problem this project tries to solve, at lab scale, is:
 
-> How can a student-built tool protect a file with modern, standard cryptography — hybrid encryption, a message authentication code, and a digital signature — in a way that is easy to demonstrate, including a live one-byte tamper test, and easy to explain against the CSSF3025 syllabus?
+> How can a student-built tool protect a file with modern, standard cryptography — hybrid encryption and a digital signature — in a way that is easy to demonstrate, including a live one-byte tamper test, and easy to explain against the CSSF3025 syllabus?
 
-SecureVault answers that with a short Python command-line program, using the `cryptography` library rather than home-made algorithms.
+SecureVault answers that with a short Python command-line program and a guided three-tab web page, using the `cryptography` library rather than home-made algorithms. The tool is deliberately limited to key generation, encrypt/decrypt, and sign/verify, so a first-time user can follow one path without extra commands.
 
 ## 3. Design
 
@@ -39,8 +38,7 @@ The design splits the work the way real systems often do:
 
 - **Symmetric cryptography** (AES-256-GCM) protects the file itself, because it is fast and also checks integrity.
 - **Asymmetric cryptography** (RSA-2048) protects the AES key, and also creates signatures.
-- **Hashing** (SHA-256) fingerprints a file, and is also used inside HMAC, OAEP, PSS and the signature scheme.
-- **HMAC-SHA256** shows message authentication with a shared secret, which is different from a signature.
+- **Hashing** (SHA-256) is used inside OAEP, PSS and the signature scheme. There is no standalone hash or HMAC command.
 
 Key generation writes a password-protected private key (PEM) and a public key (PEM). Encryption produces one output file. Signing produces a separate `.sig` file.
 
@@ -103,11 +101,13 @@ flowchart TD
   D --> O[Recovered plaintext]
 ```
 
-### 3.4 Signatures, hashes and HMAC
+### 3.4 Signatures
 
 Signing does not use the SV01 container. It signs the raw file bytes with **RSA-PSS and SHA-256**, and writes the signature as raw bytes to a `.sig` file. Anyone with the matching public key can verify it. If one byte of the file changes, verification fails.
 
-`hash` prints the SHA-256 digest of a file. If `--hmac-key` is given, it also prints HMAC-SHA256. A hash is only a fingerprint. An HMAC needs a shared secret, so it can detect a change *and* show that the sender knew the secret. A signature is stronger still for “who signed this”, because the verifier does not have the private key and so cannot forge the signature.
+SHA-256 is used inside this signature scheme, and also inside RSA-OAEP when the AES key is wrapped. That is the only role of the hash in the tool. Message authentication of the *ciphertext* is done by the AES-GCM tag, not by a separate HMAC command.
+
+A signature is different from a shared-secret MAC. Anyone who can check a MAC can also create one. A verifier who only has the public key cannot forge the signature. That is why the project uses a digital signature for “who signed this.”
 
 ### 3.5 Why this design
 
@@ -115,20 +115,24 @@ Signing does not use the SV01 container. It signs the raw file bytes with **RSA-
 - AES-GCM is an AEAD mode: it encrypts and authenticates. A flipped bit is rejected, instead of decrypting to silent garbage.
 - OAEP and PSS are the modern RSA paddings used here for key wrapping and signatures. They are different schemes for different jobs.
 - The private key is stored with a password (and file mode `0600` on Unix) so it is not left in the clear on disk.
+- The user-facing surface is kept small: keygen, encrypt/decrypt, and sign/verify. Extra standalone commands were left out so the demo is easier to follow.
 
 ## 4. Implementation
 
-The code is a small Python package under `securevault/`, with a command-line interface built on `argparse`. All cryptography comes from the `cryptography` library (pinned to version 43.0.0 in `requirements.txt`). The project does not invent its own AES, RSA, hashing or padding.
+The code is a small Python package under `securevault/`, with a command-line interface built on `argparse` and a FastAPI web page that calls the same helpers. All cryptography comes from the `cryptography` library (pinned to version 43.0.0 in `requirements.txt`). The project does not invent its own AES, RSA, hashing or padding.
 
 ### 4.1 Modules
 
 | Module | Role |
 | --- | --- |
-| `securevault/crypto.py` | Key generation, loading PEM keys, hybrid encrypt/decrypt, sign/verify, SHA-256 and HMAC-SHA256. Custom `SecureVaultError` messages for wrong keys, bad passwords and tamper failures. |
+| `securevault/crypto.py` | Key generation, loading PEM keys, hybrid encrypt/decrypt, and sign/verify. Custom `SecureVaultError` messages for wrong keys, bad passwords and tamper failures. |
 | `securevault/cli.py` | The command-line interface: one subcommand for each operation, plus password handling (`--password`, `--password-file`, or a prompt). |
+| `securevault/web.py` | FastAPI app: the same operations as HTTP endpoints, plus a one-click tamper demo. Uploads stay in memory and are capped at 1 MiB. |
+| `securevault/static/index.html` | Guided three-tab page: Encrypt & Decrypt, Sign & Verify, and 1-Click Tamper Demo. |
 | `securevault/__main__.py` | Lets the user run `python -m securevault ...`. |
 | `demo.sh` | End-to-end lab demo, including the one-byte tamper checks. |
-| `tests/test_securevault.py` | Pytest checks for a round trip, tamper detection, a wrong key, and a few related cases. |
+| `tests/test_securevault.py` | Pytest checks for a round trip, tamper detection, a wrong key, a wrong password, and a truncated file. |
+| `tests/test_web.py` | Pytest checks for the web endpoints, the lab banner, the upload cap, and the tamper-demo flow. |
 
 ### 4.2 Commands
 
@@ -156,14 +160,13 @@ python -m securevault sign --in note.txt --sig note.txt.sig --priv keys/private.
 python -m securevault verify --in note.txt --sig note.txt.sig --pub keys/public.pem
 ```
 
-**Hash, and optional HMAC**
-
-```bash
-python -m securevault hash --in note.txt
-python -m securevault hash --in note.txt --hmac-key 'a-shared-secret'
-```
-
 The full walk-through used in the results section is `./demo.sh`.
+
+### 4.3 Web page
+
+The same operations are also available in a browser. The page shows a banner: “Lab demo only. Don’t upload real secrets or real keys.” It is organised as three tabs. A “Generate Demo Keys” button creates a throwaway RSA-2048 pair and keeps it in the tab, so the user does not have to paste PEM files unless they open the optional “Show / Upload Keys” panel. The third tab runs encrypt/decrypt, sign/verify, and both one-byte tamper checks in one click, and shows pass/fail cards.
+
+Uploads and keys are held in memory for the request only. They are not written to disk on the server and are not logged.
 
 ## 5. Results
 
@@ -171,7 +174,7 @@ These lines are taken from the real captured output. Nothing here was typed by h
 
 ### 5.1 Demo (`demo_output.txt`)
 
-The demo generated a password-protected RSA-2048 key pair, hashed a sample file, encrypted and decrypted it, signed and verified it, then flipped one byte in the ciphertext and one byte in the signed file.
+The demo generated a password-protected RSA-2048 key pair, encrypted and decrypted a sample file, signed and verified it, then flipped one byte in the ciphertext and one byte in the signed file.
 
 Key generation:
 
@@ -181,18 +184,10 @@ Wrote password-protected private key: /workspace/cs_project/securevault/demo_wor
 Wrote public key:                     /workspace/cs_project/securevault/demo_work/keys/public.pem
 ```
 
-SHA-256 and HMAC-SHA256 of the original sample file:
-
-```
-=== 3. SHA-256 and HMAC-SHA256 ===
-SHA-256(/workspace/cs_project/securevault/demo_work/message.txt) = 2129377bffd9c3861eeccf650a4a1fec173fa3616b95ca19e62bb7bfa8dca831
-HMAC-SHA256(/workspace/cs_project/securevault/demo_work/message.txt) = c00f92db16ea44293c97659228bfc7cef9629bda38b98d1c7ab35ecd76ba33df
-```
-
 Hybrid encrypt, then decrypt. The recovered file matched the original:
 
 ```
-=== 4. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ===
+=== 3. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ===
 Encrypted /workspace/cs_project/securevault/demo_work/message.txt -> /workspace/cs_project/securevault/demo_work/message.txt.sv
 Decrypted /workspace/cs_project/securevault/demo_work/message.txt.sv -> /workspace/cs_project/securevault/demo_work/message.decrypted.txt
 DECRYPT OK: recovered plaintext matches the original file.
@@ -201,7 +196,7 @@ DECRYPT OK: recovered plaintext matches the original file.
 Signature success on the unchanged file:
 
 ```
-=== 5. Sign and verify (RSA-PSS + SHA-256) ===
+=== 4. Sign and verify (RSA-PSS + SHA-256) ===
 Wrote signature: /workspace/cs_project/securevault/demo_work/message.txt.sig
 OK: signature is valid for /workspace/cs_project/securevault/demo_work/message.txt
 ```
@@ -209,19 +204,17 @@ OK: signature is valid for /workspace/cs_project/securevault/demo_work/message.t
 One bit flipped in the encrypted file. Decrypt refused to write an output file:
 
 ```
-=== 6. Tamper demo: flip one byte in the encrypted file ===
+=== 5. Tamper demo: flip one byte in the encrypted file ===
 Flipped 1 bit at offset 396 (file is 416 bytes).
 error: Decryption failed. The file may have been tampered with, or it was encrypted with a different key.
 TAMPER DETECTED: decrypt refused the modified ciphertext (AES-GCM tag mismatch).
 ```
 
-One bit flipped in the signed file. The SHA-256 changed, and verification failed:
+One bit flipped in the signed file. Verification failed:
 
 ```
-=== 7. Tamper demo: flip one byte in the signed file ===
+=== 6. Tamper demo: flip one byte in the signed file ===
 Flipped 1 bit at offset 10 of the signed file.
-SHA-256 of the tampered file (compare with step 3):
-SHA-256(/workspace/cs_project/securevault/demo_work/message.tampered.txt) = 3394abcd917af8e6c16b06e42ed6a6901da8bfd6efe1a07c40e2f4b6de64c33d
 error: Signature verification failed. The file may have been changed, or it was signed with a different key.
 TAMPER DETECTED: signature verification failed after a one-byte change.
 ```
@@ -232,13 +225,17 @@ The demo finished with:
 Demo complete. Encryption, signatures and tamper checks all behaved as expected.
 ```
 
-### 5.2 Tests (`test_output.txt`)
+### 5.2 Tests (`test_output.txt` and `test_output_web.txt`)
+
+The command-line tests (`test_output.txt`):
 
 ```
 ============================= test session starts ==============================
 platform linux -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- /workspace/cs_project/securevault/.venv/bin/python
 cachedir: .pytest_cache
 rootdir: /workspace/cs_project/securevault
+configfile: pyproject.toml
+plugins: anyio-4.16.0
 collecting ... collected 8 items
 
 tests/test_securevault.py::test_encrypt_decrypt_roundtrip PASSED         [ 12%]
@@ -247,13 +244,25 @@ tests/test_securevault.py::test_wrong_key_cannot_decrypt PASSED          [ 37%]
 tests/test_securevault.py::test_sign_verify_roundtrip PASSED             [ 50%]
 tests/test_securevault.py::test_tamper_detection_on_signed_file PASSED   [ 62%]
 tests/test_securevault.py::test_wrong_key_cannot_verify PASSED           [ 75%]
-tests/test_securevault.py::test_sha256_and_hmac_change_when_file_changes PASSED [ 87%]
-tests/test_securevault.py::test_wrong_password_rejected PASSED           [100%]
+tests/test_securevault.py::test_wrong_password_rejected PASSED           [ 87%]
+tests/test_securevault.py::test_truncated_sv01_file_rejected PASSED      [100%]
 
 ============================== 8 passed in 0.71s ===============================
 ```
 
-All eight tests passed. They cover a successful encrypt/decrypt round trip, tamper detection on ciphertext and on a signed file, decryption with the wrong private key, verification with the wrong public key, hash and HMAC changing when the file changes, and rejection of a wrong private-key password.
+All eight command-line tests passed. They cover a successful encrypt/decrypt round trip, tamper detection on ciphertext and on a signed file, decryption with the wrong private key, verification with the wrong public key, rejection of a wrong private-key password, and rejection of a truncated SV01 file.
+
+The full suite, including the web tests (`test_output_web.txt`), collected 20 items and finished with:
+
+```
+======================== 20 passed, 1 warning in 1.62s =========================
+```
+
+The one warning is a Starlette/httpx deprecation notice from the test client. It is not a test failure. The web tests cover the lab banner and three-tab page, health and keygen, encrypt/decrypt and sign/verify, tamper detection, a wrong password, a wrong key, the 1 MB upload cap, the one-click tamper-demo endpoint, and a check that `/api/hash` is no longer present (it returns 404).
+
+### 5.3 Web demo (`web_demo_output.txt`)
+
+The same behaviour was also checked with real HTTP requests against a local `uvicorn` server on `127.0.0.1:8765`. The page loaded with the lab-only banner. Encrypt produced a 416-byte SV01 file; decrypt recovered the original note; flipping one bit at offset 396 made decrypt return HTTP 400 with “The file may have been tampered with”; sign wrote a 256-byte signature; verify returned `{"valid":true,"message":"Signature is valid."}`; a one-byte change in the signed file made verify return `valid: false`. The one-click `/api/tamper-demo` endpoint labelled both tamper checks `TAMPER DETECTED`. A request to the removed `/api/hash` endpoint returned HTTP 404.
 
 ## 6. Mapping to the syllabus and course outcomes
 
@@ -270,7 +279,7 @@ This project is strongest on Unit III and CO2. Unit IV is covered by the legal d
 | Need for confidentiality, integrity, authenticity and non-repudiation; not inventing your own crypto | Unit I (need for cyber security) and Unit III (introduction to cryptography) | CO1 | These are basic security goals, not just algorithms. |
 | AES-256-GCM for the file | Unit III — Symmetric key Cryptography | CO2 | A shared (session) key encrypts and authenticates the file. |
 | RSA-2048 key pair, OAEP key wrap | Unit III — Asymmetric key Cryptography | CO2 | The AES key is protected with a public/private key pair. |
-| HMAC-SHA256, and the GCM tag | Unit III — Message Authentication | CO2 | Both are ways to detect a changed message. HMAC uses a shared secret; GCM authenticates the ciphertext. |
+| AES-GCM authentication tag | Unit III — Message Authentication | CO2 | GCM authenticates the ciphertext and the SV01 header (bound as associated data). A flipped bit is rejected. The project does not include a standalone HMAC command; this GCM tag is the integrity check shown for the encrypted file. |
 | RSA-PSS + SHA-256 sign and verify | Unit III — Digital Signatures | CO2 | Private key signs, public key verifies. The tamper demo shows a one-byte change being rejected. |
 | Hybrid SV01 format; “applications” story of why tools combine AES and RSA | Unit III — Applications of Cryptography | CO2 | This is the pattern used in many real systems: symmetric crypto for data, asymmetric crypto for keys. |
 | One-byte tamper test; tests that refuse a wrong key | Unit III, and a small link to “attacks” in CO2 | CO2 | The demo is a controlled integrity attack on the file, and the tool detects it. |
@@ -380,7 +389,7 @@ The India Code URL for that amendment Act (attempted, but not successfully downl
 
 **Future work**
 
-- A small graphical front end, so the demo does not depend only on the terminal.
+- Further improvements to the guided web page (for example, a clearer explanation of each step during the viva).
 - A public-key fingerprint that two people can check out of band, which is a first step towards the identity problem above.
 - Streaming or chunked encryption for large files.
 - Optional support for more than one recipient (wrap the same AES key to several public keys).

@@ -1,67 +1,72 @@
 SecureVault web demo (real HTTP against uvicorn on 127.0.0.1:8765)
-Date: 2026-11-27 16:54:13 IST
+Date: 2026-11-30 19:44:13 IST
 ============================================================
 
 === GET /  (HTML page) ===
 Status / headers:
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:12 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
-content-length: 19501
+content-length: 29721
 content-type: text/html; charset=utf-8
 
-Body size: 19501 bytes
+
+Body size: 29721 bytes
 Page loaded: banner text is present.
 Title: <title>SecureVault — CSSF3025 lab demo</title>
+Tabs present: Encrypt & Decrypt, Sign & Verify, 1-Click Tamper Demo.
 
 === GET /api/health ===
 {"status":"ok","version":"1.0.0","lab_demo_only":true,"max_upload_bytes":1048576,"key_size":2048}
 
 === POST /api/keygen ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:12 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
 content-length: 2502
 content-type: application/json
+
 
 key_size: 2048
 note: This is a throwaway demo key pair. Do not use it for real secrets.
 public_pem:
 -----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvaiVRy/vQppL3Z2qVAFc
-kHZAWL6brzqGl444h8S7TG4yasv6mFVUCxM59hdxdkSza/WAE6KMELp1/+3syutN
-Pt9qnOgXFbcAe8vPKaaLf3SX7Dev1+Q1/fu7ZTiiyB919w48oUQcFGbb41xCbbzJ
-zDgyc3ofEfLYL6obhSJaXzlMV74YegKN9tAjREgSCm98nctoj9iEzjdqYa5BYtH+
-xXi4DM0hPH14+W0EBAAni0NwmoXt+1CqPRX/s4j2kCY7/hdBdnPkpvenebNH5Byf
-oUG80wfnJVWjBLdBc0cihddCV4GQyZkflHW0llYGooxUZUEEp8suzPbHf0dA6PrR
-EwIDAQAB
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjHUOug9Rtf6XULKIL02P
+WWkWkHqkSOG9TbCFfxxFnWJSs3iYXOv+wyl0N4olAHSzNzmfnT1jWJBkgy5FBYbs
+kziIJb+cJ0D880tiYxp9wWAmHXEg+y9mTItidL+PKGU3vPyp0Zx1SsDEVUAB7nNy
+VRohqJN2Nnls/FEpLDHnO6muGcTrV40gqNqIQo8tHopvjXKjeFnct0YtAKvB+qVE
+Ephw/9XcYj0X1Z/LJJs4c/vtcKrHYGUaA5aSAHn/u+tf4R0UjOZds5UbO3ga2Ac5
+JozsXicJbm3KyZUtKHD+hBH8/yVqeZ/fzDJGEIznY0E9+hI6mIKCWWMXjmvgDt1H
+7QIDAQAB
 -----END PUBLIC KEY-----
 
 private_pem: 1886 bytes, starts with:
 -----BEGIN ENCRYPTED PRIVATE KEY-----
-MIIFNTBfBgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQKVAhj2y8oUpdOMKx
+MIIFNTBfBgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQIuW5KyCugsoXAcgX
 ...
-afHbq1z4tGcM9B21gpTqz8uKjMGc33KNtKevopu9jwd+O40SGmIR95U=
+AYh9HNwxlI3iBCeEQH4UgBl5dzV5JhVMQQ6Cn4xaIPzJog3LbDaIrE8=
 -----END ENCRYPTED PRIVATE KEY-----
 
 === POST /api/encrypt ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:12 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
 content-disposition: attachment; filename="note.txt.sv"; filename*=UTF-8''note.txt.sv
 content-length: 416
 content-type: application/octet-stream
+
 
 Encrypted size: 416 bytes
 Magic: b'SV01' (SV01)
 
 === POST /api/decrypt ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:12 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
 content-disposition: attachment; filename="note.txt"; filename*=UTF-8''note.txt
 content-length: 126
 content-type: application/octet-stream
+
 
 ----- recovered file -----
 This is a confidential lab note for CSSF3025 SecureVault.
@@ -76,20 +81,22 @@ HTTP status line: HTTP/1.1 400 Bad Request
 
 === POST /api/sign ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:13 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
 content-disposition: attachment; filename="note.txt.sig"; filename*=UTF-8''note.txt.sig
 content-length: 256
 content-type: application/octet-stream
 
+
 Signature size: 256 bytes
 
 === POST /api/verify ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:13 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
 content-length: 46
 content-type: application/json
+
 
 {"valid":true,"message":"Signature is valid."}
 
@@ -97,15 +104,17 @@ content-type: application/json
 Flipped 1 bit at offset 10 of the signed file.
 {"valid":false,"message":"Signature verification failed. The file may have been changed, or it was signed with a different key."}
 
-=== POST /api/hash ===
-{"sha256":"2129377bffd9c3861eeccf650a4a1fec173fa3616b95ca19e62bb7bfa8dca831","hmac_sha256":"c00f92db16ea44293c97659228bfc7cef9629bda38b98d1c7ab35ecd76ba33df","bytes":126}
+=== POST /api/hash  (removed) ===
+HTTP status line: HTTP/1.1 404 Not Found
+{"detail":"Not Found"}
 
 === POST /api/tamper-demo ===
 HTTP/1.1 200 OK
-date: Fri, 27 Nov 2026 11:24:13 GMT
+date: Mon, 30 Nov 2026 14:14:13 GMT
 server: uvicorn
-content-length: 1035
+content-length: 780
 content-type: application/json
+
 
 {
   "sample_text": "This is a confidential lab note for CSSF3025 SecureVault.\nIf even one byte changes, the signature or the GCM tag should fail.\n",
@@ -113,8 +122,6 @@ content-type: application/json
     "ok": true,
     "key_size": 2048
   },
-  "sha256_original": "2129377bffd9c3861eeccf650a4a1fec173fa3616b95ca19e62bb7bfa8dca831",
-  "hmac_sha256": "c00f92db16ea44293c97659228bfc7cef9629bda38b98d1c7ab35ecd76ba33df",
   "encrypt": {
     "ok": true,
     "ciphertext_bytes": 416,
@@ -143,7 +150,6 @@ content-type: application/json
     "flipped_bit_offset": 10,
     "verify_failed": true,
     "error": "Signature verification failed. The file may have been changed, or it was signed with a different key.",
-    "sha256_after_tamper": "3394abcd917af8e6c16b06e42ed6a6901da8bfd6efe1a07c40e2f4b6de64c33d",
     "label": "TAMPER DETECTED"
   }
 }

@@ -5,26 +5,27 @@ rootdir: /workspace/cs_project/securevault
 configfile: pyproject.toml
 testpaths: tests
 plugins: anyio-4.16.0
-collecting ... collected 19 items
+collecting ... collected 20 items
 
 tests/test_securevault.py::test_encrypt_decrypt_roundtrip PASSED         [  5%]
 tests/test_securevault.py::test_tamper_detection_on_ciphertext PASSED    [ 10%]
 tests/test_securevault.py::test_wrong_key_cannot_decrypt PASSED          [ 15%]
-tests/test_securevault.py::test_sign_verify_roundtrip PASSED             [ 21%]
-tests/test_securevault.py::test_tamper_detection_on_signed_file PASSED   [ 26%]
-tests/test_securevault.py::test_wrong_key_cannot_verify PASSED           [ 31%]
-tests/test_securevault.py::test_sha256_and_hmac_change_when_file_changes PASSED [ 36%]
-tests/test_securevault.py::test_wrong_password_rejected PASSED           [ 42%]
-tests/test_web.py::test_index_serves_html_with_lab_banner PASSED         [ 47%]
-tests/test_web.py::test_health PASSED                                    [ 52%]
-tests/test_web.py::test_keygen_requires_password PASSED                  [ 57%]
-tests/test_web.py::test_encrypt_decrypt_roundtrip PASSED                 [ 63%]
-tests/test_web.py::test_decrypt_detects_tampered_ciphertext PASSED       [ 68%]
-tests/test_web.py::test_decrypt_wrong_password PASSED                    [ 73%]
-tests/test_web.py::test_sign_and_verify PASSED                           [ 78%]
-tests/test_web.py::test_verify_detects_tampered_file PASSED              [ 84%]
-tests/test_web.py::test_hash_and_hmac PASSED                             [ 89%]
-tests/test_web.py::test_upload_over_1mb_rejected PASSED                  [ 94%]
+tests/test_securevault.py::test_sign_verify_roundtrip PASSED             [ 20%]
+tests/test_securevault.py::test_tamper_detection_on_signed_file PASSED   [ 25%]
+tests/test_securevault.py::test_wrong_key_cannot_verify PASSED           [ 30%]
+tests/test_securevault.py::test_wrong_password_rejected PASSED           [ 35%]
+tests/test_securevault.py::test_truncated_sv01_file_rejected PASSED      [ 40%]
+tests/test_web.py::test_index_serves_html_with_lab_banner PASSED         [ 45%]
+tests/test_web.py::test_health PASSED                                    [ 50%]
+tests/test_web.py::test_keygen_requires_password PASSED                  [ 55%]
+tests/test_web.py::test_hash_endpoint_removed PASSED                     [ 60%]
+tests/test_web.py::test_encrypt_decrypt_roundtrip PASSED                 [ 65%]
+tests/test_web.py::test_decrypt_detects_tampered_ciphertext PASSED       [ 70%]
+tests/test_web.py::test_decrypt_wrong_password PASSED                    [ 75%]
+tests/test_web.py::test_decrypt_wrong_key PASSED                         [ 80%]
+tests/test_web.py::test_sign_and_verify PASSED                           [ 85%]
+tests/test_web.py::test_verify_detects_tampered_file PASSED              [ 90%]
+tests/test_web.py::test_upload_over_1mb_rejected PASSED                  [ 95%]
 tests/test_web.py::test_tamper_demo_full_flow PASSED                     [100%]
 
 =============================== warnings summary ===============================
@@ -33,4 +34,4 @@ tests/test_web.py::test_tamper_demo_full_flow PASSED                     [100%]
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 19 passed, 1 warning in 1.10s =========================
+======================== 20 passed, 1 warning in 1.62s =========================

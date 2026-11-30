@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature, InvalidTag
-from cryptography.hazmat.primitives import hashes, hmac, serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -225,39 +225,3 @@ def verify_bytes(message: bytes, signature: bytes, public_key) -> None:
 def verify_file(in_path: Path, sig_path: Path, public_key) -> None:
     """Verify an RSA-PSS signature. Raises SecureVaultError if it does not match."""
     verify_bytes(Path(in_path).read_bytes(), Path(sig_path).read_bytes(), public_key)
-
-
-def sha256_bytes(data: bytes) -> str:
-    """Return the SHA-256 digest of bytes, as lowercase hex."""
-    digest = hashes.Hash(hashes.SHA256())
-    digest.update(data)
-    return digest.finalize().hex()
-
-
-def sha256_file(in_path: Path) -> str:
-    """Return the SHA-256 digest of a file, as lowercase hex."""
-    return sha256_bytes(Path(in_path).read_bytes())
-
-
-def hmac_sha256_bytes(data: bytes, key: bytes) -> str:
-    """Return the HMAC-SHA256 of bytes, as lowercase hex.
-
-    HMAC is a message authentication code: it needs a shared secret key.
-    Unlike a digital signature, anyone who can verify an HMAC can also
-    create one, so it does not give non-repudiation.
-    """
-    if not key:
-        raise SecureVaultError("A non-empty HMAC key is required.")
-    mac = hmac.HMAC(key, hashes.SHA256())
-    mac.update(data)
-    return mac.finalize().hex()
-
-
-def hmac_sha256_file(in_path: Path, key: bytes) -> str:
-    """Return the HMAC-SHA256 of a file, as lowercase hex.
-
-    HMAC is a message authentication code: it needs a shared secret key.
-    Unlike a digital signature, anyone who can verify an HMAC can also
-    create one, so it does not give non-repudiation.
-    """
-    return hmac_sha256_bytes(Path(in_path).read_bytes(), key)

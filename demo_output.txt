@@ -13,29 +13,21 @@ This is a confidential lab note for CSSF3025 SecureVault.
 If even one byte changes, the signature or the GCM tag should fail.
 -------------------------
 
-=== 3. SHA-256 and HMAC-SHA256 ===
-SHA-256(/workspace/cs_project/securevault/demo_work/message.txt) = 2129377bffd9c3861eeccf650a4a1fec173fa3616b95ca19e62bb7bfa8dca831
-HMAC-SHA256(/workspace/cs_project/securevault/demo_work/message.txt) = c00f92db16ea44293c97659228bfc7cef9629bda38b98d1c7ab35ecd76ba33df
-
-=== 4. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ===
+=== 3. Encrypt, then decrypt (AES-256-GCM + RSA-OAEP) ===
 Encrypted /workspace/cs_project/securevault/demo_work/message.txt -> /workspace/cs_project/securevault/demo_work/message.txt.sv
 Decrypted /workspace/cs_project/securevault/demo_work/message.txt.sv -> /workspace/cs_project/securevault/demo_work/message.decrypted.txt
 DECRYPT OK: recovered plaintext matches the original file.
 
-=== 5. Sign and verify (RSA-PSS + SHA-256) ===
+=== 4. Sign and verify (RSA-PSS + SHA-256) ===
 Wrote signature: /workspace/cs_project/securevault/demo_work/message.txt.sig
 OK: signature is valid for /workspace/cs_project/securevault/demo_work/message.txt
 
-=== 6. Tamper demo: flip one byte in the encrypted file ===
+=== 5. Tamper demo: flip one byte in the encrypted file ===
 Flipped 1 bit at offset 396 (file is 416 bytes).
-error: Decryption failed. The file may have been tampered with, or it was encrypted with a different key.
 TAMPER DETECTED: decrypt refused the modified ciphertext (AES-GCM tag mismatch).
 
-=== 7. Tamper demo: flip one byte in the signed file ===
+=== 6. Tamper demo: flip one byte in the signed file ===
 Flipped 1 bit at offset 10 of the signed file.
-SHA-256 of the tampered file (compare with step 3):
-SHA-256(/workspace/cs_project/securevault/demo_work/message.tampered.txt) = 3394abcd917af8e6c16b06e42ed6a6901da8bfd6efe1a07c40e2f4b6de64c33d
-error: Signature verification failed. The file may have been changed, or it was signed with a different key.
 TAMPER DETECTED: signature verification failed after a one-byte change.
 
 ============================================================

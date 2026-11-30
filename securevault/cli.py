@@ -7,8 +7,6 @@ Examples (run from the project root):
     python -m securevault decrypt --in note.txt.sv --out note.txt --priv keys/private.pem
     python -m securevault sign    --in note.txt --sig note.txt.sig --priv keys/private.pem
     python -m securevault verify  --in note.txt --sig note.txt.sig --pub keys/public.pem
-    python -m securevault hash    --in note.txt
-    python -m securevault hash    --in note.txt --hmac-key 'a-shared-secret'
 """
 
 from __future__ import annotations
@@ -24,10 +22,8 @@ from securevault.crypto import (
     decrypt_file,
     encrypt_file,
     generate_keypair,
-    hmac_sha256_file,
     load_private_key,
     load_public_key,
-    sha256_file,
     sign_file,
     verify_file,
 )
@@ -88,16 +84,6 @@ def _cmd_verify(args) -> int:
     return 0
 
 
-def _cmd_hash(args) -> int:
-    path = Path(args.input_path)
-    digest = sha256_file(path)
-    print(f"SHA-256({args.input_path}) = {digest}")
-    if args.hmac_key is not None:
-        mac = hmac_sha256_file(path, args.hmac_key.encode("utf-8"))
-        print(f"HMAC-SHA256({args.input_path}) = {mac}")
-    return 0
-
-
 def _add_password_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--password",
@@ -148,14 +134,6 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--sig", required=True, help="Signature file.")
     verify.add_argument("--pub", required=True, help="Signer's public key (PEM).")
     verify.set_defaults(func=_cmd_verify)
-
-    hash_cmd = sub.add_parser("hash", help="SHA-256 a file, optionally with HMAC-SHA256.")
-    hash_cmd.add_argument("--in", dest="input_path", required=True, help="File to hash.")
-    hash_cmd.add_argument(
-        "--hmac-key",
-        help="If set, also print HMAC-SHA256 using this string as the shared key.",
-    )
-    hash_cmd.set_defaults(func=_cmd_hash)
 
     return parser
 
